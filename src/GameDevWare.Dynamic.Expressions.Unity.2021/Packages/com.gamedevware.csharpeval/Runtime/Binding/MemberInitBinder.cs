@@ -92,6 +92,13 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			{
 				case Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING:
 				case Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING_ALT:
+					if (!IsAssignable(member))
+					{
+						bindingError = new ExpressionParserException(
+							string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMEMBER, memberOrNameObj, newExpressionType), bindingNodeTree);
+						return false;
+					}
+
 					var expressionNode = bindingNodeTree.GetExpression(true);
 					if (!AnyBinder.TryBindInitializerValue(expressionNode, bindingContext, memberValueType, out var expression,
 							out bindingError))
@@ -130,6 +137,15 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			}
 
 			return false;
+		}
+		private static bool IsAssignable(MemberInfo member)
+		{
+			if (member is PropertyInfo property)
+				return property.GetPublicSetter() != null;
+			if (member is FieldInfo field)
+				return !field.IsInitOnly && !field.IsLiteral;
+
+			return true;
 		}
 	}
 }

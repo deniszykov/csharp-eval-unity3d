@@ -252,7 +252,6 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 
 			var state = STATE_INTEGER;
 			var startAt = offset;
-			var fractionStartAt = -1;
 			for (; offset < expression.Length; offset++)
 			{
 				if (state == STATE_COMPLETE)
@@ -266,11 +265,9 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				switch (char.ToLowerInvariant(charValue))
 				{
 					case '.':
-						if (state == STATE_INTEGER)
-						{
-							fractionStartAt = offset;
+						// dot without digit after it is member access: '1.ToString()'
+						if (state == STATE_INTEGER && IsDigitAt(expression, offset + 1))
 							state = STATE_FRACTION;
-						}
 						else
 						{
 							state = STATE_COMPLETE;
@@ -280,7 +277,13 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 						break;
 					case 'e':
 						if (state != STATE_EXPONENT)
+						{
+							var hasSign = offset + 1 < expression.Length && (expression[offset + 1] == '+' || expression[offset + 1] == '-');
+							if (!IsDigitAt(expression, offset + (hasSign ? 2 : 1)))
+								throw UnexpectedNumberSymbol(expression, startAt, offset, line, col);
+
 							state = STATE_EXPONENT;
+						}
 						else
 						{
 							offset--;
@@ -303,6 +306,10 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 					case 'u':
 					case 'l':
 					case 'd':
+						// real number can't have integer suffix
+						if (state != STATE_INTEGER && (char.ToLowerInvariant(charValue) == 'u' || char.ToLowerInvariant(charValue) == 'l'))
+							throw UnexpectedNumberSymbol(expression, startAt, offset, line, col);
+
 						// check for UL or LU sequence
 						if (expression.Length > offset + 1 &&
 							((char.ToLowerInvariant(expression[offset]) == 'u' && char.ToLowerInvariant(expression[offset + 1]) == 'l') ||
@@ -314,13 +321,6 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 					default:
 						if (char.IsLetter(charValue))
 						{
-							if (state == STATE_FRACTION && offset - fractionStartAt == 1)
-							{
-								offset -= 2; // rewind offset because dot and letter are not part of number
-								state = STATE_COMPLETE;
-								break;
-							}
-
 							var invalidNumber = expression.Substring(startAt, offset - startAt);
 							throw new ExpressionParserException(
 								string.Format(Resources.EXCEPTION_TOKENIZER_UNEXPECTEDSYMBOL, charValue, line, col + invalidNumber.Length - 1),
@@ -335,10 +335,20 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 
 			var length = offset - startAt;
 			var result = expression.Substring(startAt, length).ToLowerInvariant();
-			if (fractionStartAt == startAt)
+			if (result[0] == '.')
 				result = "0" + result;
 
 			return new Token(TokenType.Number, result, line, col, length);
+		}
+		private static bool IsDigitAt(string expression, int offset)
+		{
+			return offset < expression.Length && expression[offset] >= '0' && expression[offset] <= '9';
+		}
+		private static ExpressionParserException UnexpectedNumberSymbol(string expression, int startAt, int offset, int line, int col)
+		{
+			var errorCol = col + (offset - startAt);
+			return new ExpressionParserException(string.Format(Resources.EXCEPTION_TOKENIZER_UNEXPECTEDSYMBOL, expression[offset], line, errorCol),
+				new Token(TokenType.None, expression[offset].ToString(), line, errorCol, 1));
 		}
 		private static Token LookForHexNumber(string expression, int offset, int line, int col)
 		{

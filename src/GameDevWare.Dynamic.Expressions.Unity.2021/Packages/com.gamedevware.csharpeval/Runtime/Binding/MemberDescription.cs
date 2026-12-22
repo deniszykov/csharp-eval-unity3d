@@ -408,8 +408,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 					if (!parameter.IsOptional)
 						return false; // missing required parameter
 
-					var typeDescription = TypeDescription.GetTypeDescription(parameter.ParameterType);
-					arguments[i] = typeDescription.DefaultExpression;
+					arguments[i] = GetDefaultValueExpression(parameter);
 					parametersQuality += TypeConversion.QUALITY_SAME_TYPE;
 				}
 
@@ -509,11 +508,29 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 		}
 		private static bool TryCoerceElement(ref Expression element, TypeDescription elementType, out float quality)
 		{
-			if (!ExpressionUtils.TryCoerceType(ref element, elementType, out quality) || quality <= TypeConversion.QUALITY_NO_CONVERSION)
-				return false;
+			return ExpressionUtils.TryCoerceType(ref element, elementType, out quality) && quality > TypeConversion.QUALITY_NO_CONVERSION;
+		}
+		private static Expression GetDefaultValueExpression(ParameterInfo parameter)
+		{
+			var parameterType = TypeDescription.GetTypeDescription(parameter.ParameterType);
+			var defaultValue = default(object);
+			try
+			{
+				defaultValue = parameter.HasDefaultValue ? parameter.DefaultValue : null;
+			}
+			catch (FormatException)
+			{
+				// .NET Framework can't read 'default(T)' of structures e.g. DateTime
+			}
 
-			// implicit operator gives T for T?, one more conversion is required
-			return element.Type == elementType || ExpressionUtils.TryCoerceType(ref element, elementType, out _);
+			if (defaultValue == null || parameter.ParameterType.IsByRef)
+				return parameterType.DefaultExpression; // no declared value, 'null' or 'default(T)'
+
+			var valueType = parameterType.IsNullable ? parameterType.UnderlyingType : parameterType;
+			if (valueType.IsEnum)
+				defaultValue = Enum.ToObject(valueType, defaultValue); // could be stored as a number
+
+			return Expression.Constant(defaultValue, parameter.ParameterType);
 		}
 		private static bool IsParamsArray(ParameterInfo[] parameters)
 		{

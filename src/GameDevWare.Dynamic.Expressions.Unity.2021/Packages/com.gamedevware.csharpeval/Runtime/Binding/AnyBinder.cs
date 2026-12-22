@@ -46,13 +46,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			if (!valueType.IsValueType && !targetType.IsValueType && targetType.IsAssignableFrom(valueType))
 				return true;
 
-			var isConverted = ExpressionUtils.TryCoerceType(ref boundExpression, targetType, out var quality) && quality > TypeConversion.QUALITY_NO_CONVERSION;
-
-			// implicit operator gives T for T?, one more conversion is required
-			if (isConverted && boundExpression.Type != targetType)
-				isConverted = ExpressionUtils.TryCoerceType(ref boundExpression, targetType, out quality) && quality > TypeConversion.QUALITY_NO_CONVERSION;
-
-			if (isConverted)
+			if (ExpressionUtils.TryCoerceType(ref boundExpression, targetType, out var quality) && quality > TypeConversion.QUALITY_NO_CONVERSION)
 				return true;
 
 			boundExpression = null;

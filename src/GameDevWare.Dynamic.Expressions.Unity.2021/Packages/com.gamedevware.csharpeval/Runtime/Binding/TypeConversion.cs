@@ -62,9 +62,9 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(float), typeof(long), typeof(ulong), typeof(int), typeof(uint), typeof(short), typeof(char),
 				typeof(ushort), typeof(sbyte), typeof(byte));
 			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(byte), typeof(sbyte));
-			SetNaturalConversion(QUALITY_IMPLICIT_CONVERSION, typeof(ushort), typeof(char), typeof(short), typeof(byte), typeof(sbyte));
-			SetNaturalConversion(QUALITY_IMPLICIT_CONVERSION, typeof(uint), typeof(int), typeof(char), typeof(ushort), typeof(short), typeof(byte), typeof(sbyte));
-			SetNaturalConversion(QUALITY_IMPLICIT_CONVERSION, typeof(ulong), typeof(long), typeof(uint), typeof(int), typeof(char), typeof(ushort), typeof(short),
+			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(ushort), typeof(char), typeof(short), typeof(byte), typeof(sbyte));
+			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(uint), typeof(int), typeof(char), typeof(ushort), typeof(short), typeof(byte), typeof(sbyte));
+			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(ulong), typeof(long), typeof(uint), typeof(int), typeof(char), typeof(ushort), typeof(short),
 				typeof(byte), typeof(sbyte));
 			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(sbyte), typeof(ulong), typeof(uint), typeof(char), typeof(ushort), typeof(byte));
 			SetNaturalConversion(QUALITY_EXPLICIT_CONVERSION, typeof(short), typeof(ulong), typeof(uint), typeof(char), typeof(ushort), typeof(sbyte), typeof(byte));

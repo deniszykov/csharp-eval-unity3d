@@ -15,6 +15,7 @@
 */
 
 using System;
+using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
 using GameDevWare.Dynamic.Expressions.Properties;
@@ -44,6 +45,11 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			var typeDescription = TypeDescription.GetTypeDescription(type);
 			if (valueObj == null && (typeDescription.IsNullable || !typeDescription.IsValueType))
 				boundExpression = Expression.Constant(null, type);
+			else if (type == typeof(int) && valueObj is string number && IsIntegerWithExponent(number))
+			{
+				// expressions saved by versions before 3.1.0 have '1e-3' typed as Int32
+				boundExpression = Expression.Constant(ChangeType(number, typeof(double)), typeof(double));
+			}
 			else
 			{
 				var value = ChangeType(valueObj, type);
@@ -60,7 +66,37 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			if (toType.GetTypeInfo().IsEnum)
 				return Enum.Parse(toType, Convert.ToString(value, Constants.DefaultFormatProvider));
 
+			// decimal conversion doesn't accept exponent by default
+			if (toType == typeof(decimal) && value is string number)
+				return decimal.Parse(number, NumberStyles.Number | NumberStyles.AllowExponent, Constants.DefaultFormatProvider);
+
 			return Convert.ChangeType(value, toType, Constants.DefaultFormatProvider);
+		}
+
+		/// <summary>
+		///     Checks for digits, exponent mark, optional sign and digits: '1e3', '1e+3', '1E-3'.
+		/// </summary>
+		private static bool IsIntegerWithExponent(string value)
+		{
+			var exponentIndex = value.IndexOfAny(new[] { 'e', 'E' });
+			if (exponentIndex <= 0)
+				return false;
+
+			var exponentStart = exponentIndex + 1;
+			if (exponentStart < value.Length && (value[exponentStart] == '+' || value[exponentStart] == '-'))
+				exponentStart++;
+
+			return exponentStart < value.Length && IsDigits(value, 0, exponentIndex) && IsDigits(value, exponentStart, value.Length);
+		}
+		private static bool IsDigits(string value, int start, int end)
+		{
+			for (var i = start; i < end; i++)
+			{
+				if (value[i] < '0' || value[i] > '9')
+					return false;
+			}
+
+			return true;
 		}
 	}
 }

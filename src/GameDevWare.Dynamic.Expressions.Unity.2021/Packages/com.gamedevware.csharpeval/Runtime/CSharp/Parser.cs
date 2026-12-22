@@ -216,6 +216,14 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 							if (!this.Expression(node.Type, UnionTerminators(terminator, NewTerm)))
 								throw new ExpressionParserException(string.Format(Resources.EXCEPTION_PARSER_OPREQUIRESOPERAND, token.Type), token);
 
+							// 'new T?[' is always an array of nullable type
+							if (this.PeekNextTokenType() == TokenType.Call && this.tokens[0].Value == "?[")
+							{
+								var callToken = this.DequeueToken();
+								if (!this.TryMakeNullableArrayType(callToken))
+									this.tokens.Insert(0, callToken);
+							}
+
 							this.CombineUnary(node.Token); // collect Type for 'NEW'
 
 							// parse constructor call
@@ -315,6 +323,15 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 							{
 								this.tokens.Insert(0, token);
 								return changed;
+							}
+
+							// 'T?[]' is a type name because index can't be empty
+							if (token.Type == TokenType.Call && token.Value == "?[" &&
+								this.tokens.Count > 1 && this.tokens[1].Type == TokenType.RightBracket &&
+								this.TryMakeNullableArrayType(token))
+							{
+								changed = true;
+								continue;
 							}
 
 							this.stack.Push(node);
@@ -524,6 +541,26 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				(this.tokens.Count != 0 && Array.IndexOf(NullableTerm, this.PeekNextTokenType()) < 0))
 				return false;
 
+			this.MakeNullableType(currentToken);
+			return true;
+		}
+		/// <summary>
+		///     Splits '?[' into nullable mark of a type at top of stack and '[' of an array: 'T?[]', 'new T?[1]'.
+		/// </summary>
+		private bool TryMakeNullableArrayType(Token callToken)
+		{
+			if (this.stack.Count == 0 || (this.stack.Peek().Type != TokenType.Identifier && this.stack.Peek().Type != TokenType.Resolve))
+				return false;
+
+			var bracketToken = new Token(TokenType.Arguments, "[", callToken.LineNumber, callToken.ColumnNumber + 1, 1);
+			this.tokens[0] = bracketToken; // 'Arguments' token always goes after 'Call'
+			this.tokens.Insert(0, bracketToken.ChangeType(TokenType.Call));
+
+			this.MakeNullableType(new Token(TokenType.Conditional, "?", callToken.LineNumber, callToken.ColumnNumber, 1));
+			return true;
+		}
+		private void MakeNullableType(Token currentToken)
+		{
 			var identifier = this.stack.Pop();
 			var argumentsNode = new ParseTreeNode(currentToken, TokenType.Arguments, "<");
 			var nullableNode = new ParseTreeNode(currentToken, TokenType.Identifier, nameof(Nullable));
@@ -532,7 +569,6 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			nullableNode.Add(argumentsNode);
 
 			this.stack.Push(nullableNode);
-			return true;
 		}
 
 		private int FindConditionClosingToken()
@@ -606,7 +642,8 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 						depth++;
 						break;
 					case TokenType.LeftBracket:
-						// array type rank specifier '[]'
+					case TokenType.NullIndex:
+						// array type rank specifier '[]' or '?[]'
 						if (i + 1 < this.tokens.Count && this.tokens[i + 1].Type == TokenType.RightBracket)
 						{
 							i++;

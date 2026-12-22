@@ -381,6 +381,10 @@ namespace GameDevWare.Dynamic.Expressions
 			// implicit convertion on expectedType
 			if (conversion.Implicit != null && conversion.Implicit.TryMakeConversion(expression, out expression, true))
 			{
+				// operator gives T for T?
+				if (expression.Type != targetType)
+					expression = Expression.Convert(expression, targetType);
+
 				quality = TypeConversion.QUALITY_IMPLICIT_CONVERSION;
 				return true;
 			}

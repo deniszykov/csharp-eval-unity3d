@@ -226,4 +226,28 @@ public class TokenizerTests
 		Assert.Equal(2, tokens[2].LineNumber);
 		Assert.Equal(6, tokens[2].ColumnNumber);
 	}
+
+	[Theory]
+	[InlineData("1.e3", "Number:1", "Resolve:.", "Identifier:e3")]
+	[InlineData("1.d", "Number:1", "Resolve:.", "Identifier:d")]
+	[InlineData("1.Equals", "Number:1", "Resolve:.", "Identifier:Equals")]
+	[InlineData("1.5.Equals", "Number:1.5", "Resolve:.", "Identifier:Equals")]
+	[InlineData("1e5.Equals", "Number:1e5", "Resolve:.", "Identifier:Equals")]
+	[InlineData("1e+3", "Number:1e+3")]
+	[InlineData(".5e-2", "Number:0.5e-2")]
+	[InlineData("1.5e-3m", "Number:1.5e-3m")]
+	public void NumberIsNotPartOfMemberAccessTest(string expression, params string[] expected)
+	{
+		Assert.Equal(expected, TokenTypesAndValues(expression));
+	}
+
+	[Theory]
+	[InlineData("1e", 2), InlineData("1E", 2), InlineData("1e+", 2), InlineData("1e-", 2), InlineData("1e-x", 2), InlineData("1ef", 2), InlineData("1else", 2)]
+	[InlineData("1e3u", 4), InlineData("1e3l", 4), InlineData("1e3ul", 4), InlineData("1.5u", 4), InlineData("1.5L", 4)]
+	public void InvalidRealNumberTest(string expression, int column)
+	{
+		var error = Assert.Throws<ExpressionParserException>(() => TokenTypesAndValues(expression));
+
+		Assert.Equal(column, error.ColumnNumber);
+	}
 }
