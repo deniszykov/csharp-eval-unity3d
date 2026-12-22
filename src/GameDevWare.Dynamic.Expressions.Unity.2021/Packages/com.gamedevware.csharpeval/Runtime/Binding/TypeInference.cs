@@ -54,7 +54,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				return false;
 
 			var argumentOffset = extensionTarget != null ? 1 : 0;
-			if (argumentsTree.Count + argumentOffset > method.GetParametersCount())
+			if (argumentsTree.Count + argumentOffset > method.GetParametersCount() && !method.HasParamsArray)
 				return false;
 
 			var bindings = new Dictionary<Type, Type>();
@@ -62,29 +62,39 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				Unify(method.GetParameterType(0), extensionTarget.Type, bindings);
 
 			// lambdas are inferred last: their parameter types are only known once the other arguments are unified
-			var lambdaArguments = default(List<KeyValuePair<int, SyntaxTreeNode>>);
+			var lambdaArguments = default(List<KeyValuePair<Type, SyntaxTreeNode>>);
 			foreach (var argumentName in argumentsTree.Keys)
 			{
-				if (!TryGetParameterIndex(method, argumentName, argumentOffset, out var parameterIndex))
+				if (!TryGetParameterIndex(method, argumentName, argumentOffset, out var parameterIndex, out var isPositional))
 					return false;
+
+				var parameterType = method.GetParameterType(Math.Min(parameterIndex, method.GetParametersCount() - 1));
+				var isParamsArgument = method.HasParamsArray && isPositional && parameterIndex >= method.GetParametersCount() - 1;
 
 				var argumentNode = argumentsTree[argumentName];
 				if (string.Equals(argumentNode.GetExpressionType(false), Constants.EXPRESSION_TYPE_LAMBDA, StringComparison.Ordinal))
 				{
-					if (lambdaArguments == null) lambdaArguments = new List<KeyValuePair<int, SyntaxTreeNode>>();
-					lambdaArguments.Add(new KeyValuePair<int, SyntaxTreeNode>(parameterIndex, argumentNode));
+					if (lambdaArguments == null) lambdaArguments = new List<KeyValuePair<Type, SyntaxTreeNode>>();
+					lambdaArguments.Add(new KeyValuePair<Type, SyntaxTreeNode>(isParamsArgument ? parameterType.GetElementType() : parameterType, argumentNode));
 					continue;
 				}
 
-				if (AnyBinder.TryBindInNewScope(argumentNode, bindingContext, TypeDescription.ObjectType, out var argumentValue, out _))
-					Unify(method.GetParameterType(parameterIndex), argumentValue.Type, bindings);
+				if (!AnyBinder.TryBindInNewScope(argumentNode, bindingContext, TypeDescription.ObjectType, out var argumentValue, out _))
+					continue;
+
+				// the only argument could be 'params' array itself
+				var isParamsArray = argumentValue.Type.IsArray && argumentsTree.Count + argumentOffset == method.GetParametersCount();
+				if (isParamsArgument && !isParamsArray)
+					parameterType = parameterType.GetElementType();
+
+				Unify(parameterType, argumentValue.Type, bindings);
 			}
 
 			if (lambdaArguments != null)
 			{
 				foreach (var lambdaArgument in lambdaArguments)
 				{
-					InferFromLambda(method.GetParameterType(lambdaArgument.Key), lambdaArgument.Value, bindingContext, bindings);
+					InferFromLambda(lambdaArgument.Key, lambdaArgument.Value, bindingContext, bindings);
 				}
 			}
 
@@ -99,13 +109,15 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			return true;
 		}
 
-		private static bool TryGetParameterIndex(MemberDescription method, string argumentName, int argumentOffset, out int parameterIndex)
+		private static bool TryGetParameterIndex(MemberDescription method, string argumentName, int argumentOffset, out int parameterIndex, out bool isPositional)
 		{
+			isPositional = false;
 			var parametersCount = method.GetParametersCount();
 			if (int.TryParse(argumentName, NumberStyles.Integer, Constants.DefaultFormatProvider, out parameterIndex))
 			{
+				isPositional = true;
 				parameterIndex += argumentOffset;
-				return parameterIndex >= argumentOffset && parameterIndex < parametersCount;
+				return parameterIndex >= argumentOffset && (parameterIndex < parametersCount || method.HasParamsArray);
 			}
 
 			for (var i = argumentOffset; i < parametersCount; i++)

@@ -28,6 +28,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 	{
 		public const float QUALITY_EXACT_MATCH = 1.0f;
 		public const float QUALITY_INCOMPATIBLE = 0.0f;
+		private const float QUALITY_PARAMS_ARRAY_PENALTY = 0.001f; // an expanded 'params' call loses to an equally good normal one
 		public readonly Expression ConstantValueExpression;
 		public readonly TypeDescription DeclaringType;
 		public readonly Type[] GenericArguments;
@@ -35,6 +36,10 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 		private readonly MemberDescription genericDefinition;
 		public readonly MemberDescription GetAccessor;
 		public readonly bool HasByRefLikeParameters;
+		/// <summary>
+		///     True if last parameter is declared with 'params' keyword.
+		/// </summary>
+		public readonly bool HasParamsArray;
 
 		private readonly int hashCode;
 		public readonly bool IsConstructor;
@@ -75,6 +80,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.parameters = this.GetAccessor.parameters;
 			this.parametersByName = this.GetAccessor.parametersByName;
 			this.returnParameter = this.GetAccessor.returnParameter;
+			this.HasParamsArray = this.GetAccessor.HasParamsArray;
 		}
 		public MemberDescription(TypeDescription declaringType, FieldInfo field)
 		{
@@ -135,6 +141,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.HasByRefLikeParameters = this.parameters.Any(parameter =>
 					TypeDescription.HasByRefLikeAttribute(parameter) || TypeDescription.HasByRefLikeAttribute(parameter.ParameterType)) ||
 				TypeDescription.HasByRefLikeAttribute(this.returnParameter);
+			this.HasParamsArray = IsParamsArray(this.parameters);
 			this.IsMethod = true;
 			this.IsStatic = method.IsStatic;
 			this.IsImplicitOperator = method.IsSpecialName && this.Name == "op_Implicit";
@@ -155,6 +162,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.GenericArgumentsCount = constructor.IsGenericMethod ? constructor.GetGenericArguments().Length : 0;
 
 			this.HasByRefLikeParameters = this.parameters.Any(parameter => TypeDescription.HasByRefLikeAttribute(parameter.ParameterType));
+			this.HasParamsArray = IsParamsArray(this.parameters);
 			this.IsConstructor = true;
 			this.IsStatic = constructor.IsStatic;
 		}
@@ -288,16 +296,21 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				return false;
 
 			// check argument count
-			if (argumentsTree.Count + argumentOffset > this.parameters.Length)
+			if (argumentsTree.Count + argumentOffset > this.parameters.Length && !this.HasParamsArray)
 				return false; // not all arguments are bound to parameters
 
 			var requiredParametersCount = this.parameters.Length - this.parameters.Count(p => p.IsOptional);
+			if (this.HasParamsArray && !this.parameters[this.parameters.Length - 1].IsOptional)
+				requiredParametersCount--; // 'params' array could be empty
 			if (argumentsTree.Count + argumentOffset < requiredParametersCount)
 				return false; // not all required parameters has values
 
 			// bind arguments
 			var parametersQuality = 0.0f;
 			var arguments = default(Expression[]);
+			var paramsArrayIndex = this.HasParamsArray ? this.parameters.Length - 1 : int.MaxValue;
+			var paramsArrayElements = this.HasParamsArray ? this.CreateParamsArrayElements(argumentsTree, paramsArrayIndex - argumentOffset) : null;
+			var isExpandedCall = false;
 			if (isExtensionCall)
 			{
 				var receiver = target;
@@ -316,10 +329,10 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				if (HasDigitsOnly(argumentName))
 				{
 					parameterIndex = int.Parse(argumentName, Constants.DefaultFormatProvider) + argumentOffset;
-					if (parameterIndex >= this.parameters.Length)
+					if (parameterIndex >= this.parameters.Length && !this.HasParamsArray)
 						return false; // position out of range
 
-					parameter = this.parameters[parameterIndex];
+					parameter = this.parameters[Math.Min(parameterIndex, this.parameters.Length - 1)];
 
 					if (argumentsTree.ContainsKey(parameter.Name ?? string.Empty))
 						return false; // positional intersects named
@@ -333,6 +346,32 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 
 					if (parameterIndex < argumentOffset)
 						return false; // named argument can't be bound to the receiver of an extension method
+				}
+
+				// element of 'params' array
+				if (parameterIndex >= paramsArrayIndex && HasDigitsOnly(argumentName))
+				{
+					if (!TryBindParamsArgument(argumentsTree[argumentName], bindingContext, parameter.ParameterType, paramsArrayElements.Length == 1,
+							out var paramsArgument, out var isElement, out var paramsArgumentQuality))
+						return false;
+
+					parametersQuality += paramsArgumentQuality;
+					if (isElement)
+					{
+						var elementIndex = parameterIndex - paramsArrayIndex;
+						if (elementIndex >= paramsArrayElements.Length)
+							return false; // positions are not sequential
+
+						isExpandedCall = true;
+						paramsArrayElements[elementIndex] = paramsArgument;
+					}
+					else
+					{
+						if (arguments == null) arguments = new Expression[this.parameters.Length];
+						arguments[parameterIndex] = paramsArgument;
+					}
+
+					continue;
 				}
 
 				var expectedType = TypeDescription.GetTypeDescription(parameter.ParameterType);
@@ -352,6 +391,15 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			if (this.parameters.Length > 0)
 			{
 				if (arguments == null) arguments = new Expression[this.parameters.Length];
+				if (this.HasParamsArray && arguments[paramsArrayIndex] == null)
+				{
+					if (Array.IndexOf(paramsArrayElements, null) >= 0)
+						return false; // positions are not sequential
+
+					isExpandedCall = true;
+					arguments[paramsArrayIndex] = Expression.NewArrayInit(this.parameters[paramsArrayIndex].ParameterType.GetElementType(), paramsArrayElements);
+				}
+
 				for (var i = 0; i < arguments.Length; i++)
 				{
 					if (arguments[i] != null) continue;
@@ -365,7 +413,16 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 					parametersQuality += TypeConversion.QUALITY_SAME_TYPE;
 				}
 
-				expressionQuality = parametersQuality / this.parameters.Length;
+				if (isExpandedCall)
+				{
+					// average quality of actual arguments, the more arguments are packed into the array the lower the quality
+					var argumentsCount = paramsArrayIndex + paramsArrayElements.Length;
+					var packedArgumentsPart = argumentsCount > 0 ? (float)paramsArrayElements.Length / argumentsCount : 0.0f;
+					expressionQuality = (argumentsCount > 0 ? parametersQuality / argumentsCount : QUALITY_EXACT_MATCH) -
+						QUALITY_PARAMS_ARRAY_PENALTY * (1.0f + packedArgumentsPart);
+				}
+				else
+					expressionQuality = parametersQuality / this.parameters.Length;
 			}
 			else
 				expressionQuality = QUALITY_EXACT_MATCH;
@@ -400,6 +457,74 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			return false;
 		}
 
+		private Expression[] CreateParamsArrayElements(ArgumentsTree argumentsTree, int firstElementPosition)
+		{
+			var count = 0;
+			foreach (var argumentName in argumentsTree.Keys)
+			{
+				if (HasDigitsOnly(argumentName) && int.Parse(argumentName, Constants.DefaultFormatProvider) >= firstElementPosition)
+					count++;
+			}
+
+			return count == 0 ? ArrayUtils.Empty<Expression>() : new Expression[count];
+		}
+		/// <summary>
+		///     Binds an argument passed in place of 'params' array: the array itself (normal form of a call) or one of its elements (expanded form).
+		/// </summary>
+		private static bool TryBindParamsArgument
+		(
+			SyntaxTreeNode argumentNode,
+			BindingContext bindingContext,
+			Type arrayType,
+			bool allowArray,
+			out Expression argument,
+			out bool isElement,
+			out float quality
+		)
+		{
+			var elementType = TypeDescription.GetTypeDescription(arrayType.GetElementType());
+
+			isElement = false;
+			quality = TypeConversion.QUALITY_NO_CONVERSION;
+
+			// normal form is preferred over expanded: a single array or null is passed as is
+			if (allowArray && AnyBinder.TryBindInNewScope(argumentNode, bindingContext, TypeDescription.GetTypeDescription(arrayType), out argument, out _))
+			{
+				var arrayValue = argument;
+				if (ExpressionUtils.TryCoerceType(ref arrayValue, arrayType, out quality) && quality > TypeConversion.QUALITY_NO_CONVERSION)
+				{
+					argument = arrayValue;
+					return true;
+				}
+
+				// reuse bound argument, binding it again on each level of nested calls takes exponential time
+				isElement = true;
+				if (TryCoerceElement(ref argument, elementType, out quality))
+					return true;
+			}
+
+			isElement = true;
+			return AnyBinder.TryBindInNewScope(argumentNode, bindingContext, elementType, out argument, out _) &&
+				TryCoerceElement(ref argument, elementType, out quality);
+		}
+		private static bool TryCoerceElement(ref Expression element, TypeDescription elementType, out float quality)
+		{
+			if (!ExpressionUtils.TryCoerceType(ref element, elementType, out quality) || quality <= TypeConversion.QUALITY_NO_CONVERSION)
+				return false;
+
+			// implicit operator gives T for T?, one more conversion is required
+			return element.Type == elementType || ExpressionUtils.TryCoerceType(ref element, elementType, out _);
+		}
+		private static bool IsParamsArray(ParameterInfo[] parameters)
+		{
+			if (parameters.Length == 0)
+				return false;
+
+			var parameter = parameters[parameters.Length - 1];
+			return parameter.ParameterType.IsArray &&
+				parameter.ParameterType.GetArrayRank() == 1 &&
+				parameter.GetCustomAttributes(typeof(ParamArrayAttribute), true).Any();
+		}
 		private static bool HasDigitsOnly(string argName)
 		{
 			foreach (var @char in argName)
