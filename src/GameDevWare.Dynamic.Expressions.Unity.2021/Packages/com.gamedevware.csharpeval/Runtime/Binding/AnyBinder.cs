@@ -30,6 +30,35 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			bindingContext.CompleteNullPropagation(ref boundExpression);
 			return result;
 		}
+		/// <summary>
+		///     Binds a value which is stored into a location of type <paramref name="targetType" /> (member, array element, "Add" parameter)
+		///     and converts it to this type.
+		/// </summary>
+		public static bool TryBindInitializerValue
+			(SyntaxTreeNode node, BindingContext bindingContext, TypeDescription targetType, out Expression boundExpression, out Exception bindingError)
+		{
+			if (!TryBindInNewScope(node, bindingContext, targetType, out boundExpression, out bindingError))
+				return false;
+
+			var valueType = TypeDescription.GetTypeDescription(boundExpression.Type);
+
+			// includes variant conversions, which are unknown to TryCoerceType e.g. List<string> to IEnumerable<object>
+			if (!valueType.IsValueType && !targetType.IsValueType && targetType.IsAssignableFrom(valueType))
+				return true;
+
+			var isConverted = ExpressionUtils.TryCoerceType(ref boundExpression, targetType, out var quality) && quality > TypeConversion.QUALITY_NO_CONVERSION;
+
+			// implicit operator gives T for T?, one more conversion is required
+			if (isConverted && boundExpression.Type != targetType)
+				isConverted = ExpressionUtils.TryCoerceType(ref boundExpression, targetType, out quality) && quality > TypeConversion.QUALITY_NO_CONVERSION;
+
+			if (isConverted)
+				return true;
+
+			boundExpression = null;
+			bindingError = new ExpressionParserException(string.Format(Resources.EXCEPTION_COMPIL_NOCONVERTIONBETWEENTYPES, valueType, targetType), node);
+			return false;
+		}
 		public static bool TryBind
 			(SyntaxTreeNode node, BindingContext bindingContext, TypeDescription expectedType, out Expression boundExpression, out Exception bindingError)
 		{

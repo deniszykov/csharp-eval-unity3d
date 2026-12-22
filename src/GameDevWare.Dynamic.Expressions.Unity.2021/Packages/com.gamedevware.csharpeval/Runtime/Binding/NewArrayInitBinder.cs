@@ -32,7 +32,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			{
 				if (initializerNode == null) return false;
 
-				if (!AnyBinder.TryBindInNewScope(initializerNode, bindingContext, elementType, out valueExpressions[index], out bindingError))
+				if (!AnyBinder.TryBindInitializerValue(initializerNode, bindingContext, elementType, out valueExpressions[index], out bindingError))
 				{
 					return false;
 				}

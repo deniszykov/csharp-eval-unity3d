@@ -108,7 +108,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				var parameter = addMethod.GetParameter(index);
 				var parameterType = TypeDescription.GetTypeDescription(parameter.ParameterType);
 
-				if (!AnyBinder.TryBindInNewScope(initializerValueNode, bindingContext, parameterType, out arguments[index], out bindingError))
+				if (!AnyBinder.TryBindInitializerValue(initializerValueNode, bindingContext, parameterType, out arguments[index], out bindingError))
 				{
 					elemInit = null;
 					return false;

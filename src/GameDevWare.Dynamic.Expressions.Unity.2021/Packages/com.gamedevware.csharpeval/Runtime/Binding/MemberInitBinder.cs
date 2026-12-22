@@ -93,7 +93,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				case Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING:
 				case Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING_ALT:
 					var expressionNode = bindingNodeTree.GetExpression(true);
-					if (!AnyBinder.TryBindInNewScope(expressionNode, bindingContext, memberValueType, out var expression,
+					if (!AnyBinder.TryBindInitializerValue(expressionNode, bindingContext, memberValueType, out var expression,
 							out bindingError))
 					{
 						return false; // file to bind member's value

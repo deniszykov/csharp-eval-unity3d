@@ -1,3 +1,6 @@
+# Unreleased
+fix: Values in object, collection and array initializers are converted to the type of the member, `Add` parameter or array element: `new C { DoubleField = 2 }`, `new List<object> { 1 }`, `new double[] { 1, 2 }`. Previously they failed to bind, and assigning a value type to an `object` or `T?` member could crash the process or store garbage when compiled with `Expression.Compile()`.
+
 # 3.1.0
 feature: Added extension method invocation and LINQ queries in expressions, with type argument inference for generic methods.
 feature: Added hexadecimal integer literals (`0x1F`, `0xFFu`, `0x10L`, `0x10ul`).
