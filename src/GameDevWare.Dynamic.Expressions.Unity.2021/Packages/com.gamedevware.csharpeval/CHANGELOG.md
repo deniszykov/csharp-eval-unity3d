@@ -1,3 +1,13 @@
+# 3.2.1
+BREAKING CHANGE: Unsigned integers are no longer implicitly converted to a smaller or signed type (`uint` to `byte` or `int`, `ulong` to `long`), as in C#. Previously the value was silently truncated in method arguments, and since 3.2.0 in initializers. Use an explicit cast. Constants which fit the target type are still converted.
+BREAKING CHANGE: Dot after a number without a digit after it is member access as in C#: `1.Equals(1)` works, `1.e3`, `1.d` and `1. + 2` are errors.
+BREAKING CHANGE: Object initializers can't assign read-only fields and properties without public setter.
+fix: Omitted optional parameters take their declared default value instead of `default(T)`.
+fix: Real number literals with integer suffix (`1e3u`, `1.5l`) and without exponent digits (`1e`, `1e+`) are reported as errors by tokenizer.
+fix: Constants with exponent from syntax trees saved by versions before 3.1.0 could be bound (`Int32` `"1e-3"` as `double`, `Decimal` `"1e3"`).
+fix: Array of nullable type `int?[]`: `new int?[] { 1, null }`, `new int?[2]`, `(int?[])x`.
+fix: Conversion with implicit operator to nullable type, e.g. `int` argument for `decimal?` parameter.
+
 # 3.2.0
 feature: Added `params` array support for calls of methods, extension methods, constructors, indexers and delegates: `String.Format("{0}{1}{2}{3}", 1, 2, 3, 4)`. Type arguments of generic `params T[]` methods are inferred from the passed values.
 note: Overloads with `params` now compete with other overloads as in C#, so some calls may bind to a different, better matching overload. With equal match the overload without `params` array expansion is preferred.

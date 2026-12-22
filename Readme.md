@@ -144,6 +144,13 @@ We are continuously improving the package. Planned features include:
 
 ## Change Log (Highlights)
 
+### 3.2.1
+- **Breaking:** Unsigned integers are no longer silently truncated to smaller or signed types (`uint` to `byte`), use an explicit cast.
+- **Breaking:** `1.` is not a number: `1.Equals(1)` works, `1.e3` and `1. + 2` are errors.
+- **Breaking:** Object initializers can't assign read-only fields and properties without a public setter.
+- **Fix:** Omitted optional parameters take their declared default value.
+- **Fix:** `int?[]` type, `decimal?` arguments, invalid number literals, numbers with exponent in syntax trees saved before 3.1.0.
+
 ### 3.2.0
 - **Feature:** Added `params` array support for methods, extension methods, constructors, indexers and delegates. Some calls may bind to a better matching `params` overload, as in C#.
 - **Fix:** Values in object, collection and array initializers are converted to the target type (`new C { DoubleField = 2 }`, `new double[] { 1, 2 }`).
