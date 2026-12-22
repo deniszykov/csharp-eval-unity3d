@@ -52,7 +52,7 @@ var result = func(10.5, 20.0); // 20.0
 The parser implements C# 4.0+ grammar with support for:
 
 - **Operations:** Arithmetic, bitwise, logical, [Conditional (?:)](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/conditional-operator), and [Null-coalescing (??)](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/null-coalescing-operator).
-- **Invocations:** Methods, delegates, and constructors.
+- **Invocations:** Methods, delegates, and constructors, including [params](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/method-parameters#params-modifier) arrays.
 - **Access:** Properties, fields, and [indexers](https://learn.microsoft.com/en-us/dotnet/csharp/programming-guide/indexers/).
 - **Types:** Casting, [is/as](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/type-testing-and-cast) operators, `typeof()`, and `default()`.
 - **Contexts:** [Checked/Unchecked](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/checked-and-unchecked) blocks.
@@ -143,6 +143,10 @@ We are continuously improving the package. Planned features include:
 ---
 
 ## Change Log (Highlights)
+
+### 3.2.0
+- **Feature:** Added `params` array support for methods, extension methods, constructors, indexers and delegates. Some calls may bind to a better matching `params` overload, as in C#.
+- **Fix:** Values in object, collection and array initializers are converted to the target type (`new C { DoubleField = 2 }`, `new double[] { 1, 2 }`).
 
 ### 3.1.0
 - **Feature:** Added extension method invocation and LINQ queries, with type argument inference for generic methods.

@@ -1,4 +1,6 @@
-# Unreleased
+# 3.2.0
+feature: Added `params` array support for calls of methods, extension methods, constructors, indexers and delegates: `String.Format("{0}{1}{2}{3}", 1, 2, 3, 4)`. Type arguments of generic `params T[]` methods are inferred from the passed values.
+note: Overloads with `params` now compete with other overloads as in C#, so some calls may bind to a different, better matching overload. With equal match the overload without `params` array expansion is preferred.
 fix: Values in object, collection and array initializers are converted to the type of the member, `Add` parameter or array element: `new C { DoubleField = 2 }`, `new List<object> { 1 }`, `new double[] { 1, 2 }`. Previously they failed to bind, and assigning a value type to an `object` or `T?` member could crash the process or store garbage when compiled with `Expression.Compile()`.
 
 # 3.1.0
