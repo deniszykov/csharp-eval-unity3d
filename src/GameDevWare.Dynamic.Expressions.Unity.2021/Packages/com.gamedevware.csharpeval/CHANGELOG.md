@@ -1,4 +1,4 @@
-# vNext
+# 3.3.0
 BREAKING CHANGE: Expressions can use only public members of types. Private, protected and internal methods, fields and properties, and non-public accessors of public properties, are not available by default. Previously any expression could call or change them on every type it had access to. It also applies to unpacking of packed expressions and to custom `ITypeResolver` implementations.
 To get the old behaviour create the type resolver with `TypeDiscoveryOptions.NonPublicMembers`, and don't use it for expressions from untrusted sources:
 ```csharp

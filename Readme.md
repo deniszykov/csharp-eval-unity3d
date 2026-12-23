@@ -150,7 +150,7 @@ We are continuously improving the package. Planned features include:
 
 ## Change Log (Highlights)
 
-### vNext
+### 3.3.0
 - **Breaking:** Expressions can use only public members. Pass `TypeDiscoveryOptions.NonPublicMembers` to `KnownTypeResolver` to [get the old behaviour](#type-resolution--security).
 - **Breaking:** Overflow is not checked by default, as in C#. Use `checked(...)` to get the old behaviour. Overflow in constants is an error.
 - **Breaking:** `**` always returns `double`. Only `int` constants are implicitly narrowed.
