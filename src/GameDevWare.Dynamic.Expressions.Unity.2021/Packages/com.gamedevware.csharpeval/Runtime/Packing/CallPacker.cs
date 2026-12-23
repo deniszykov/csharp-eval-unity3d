@@ -14,12 +14,16 @@ namespace GameDevWare.Dynamic.Expressions.Packing
 			var arguments = expression.Arguments.ToArray();
 			var argumentNames = expression.Method.GetParameters().ConvertAll(p => p.Name);
 
-			return new Dictionary<string, object>(4) {
+			var node = new Dictionary<string, object>(4) {
 				{ Constants.EXPRESSION_TYPE_ATTRIBUTE, Constants.EXPRESSION_TYPE_CALL },
-				{ Constants.EXPRESSION_ATTRIBUTE, AnyPacker.Pack(expression.Object) },
 				{ Constants.METHOD_ATTRIBUTE, AnyPacker.Pack(expression.Method) },
 				{ Constants.ARGUMENTS_ATTRIBUTE, AnyPacker.Pack(arguments, argumentNames) }
 			};
+
+			// static method has no target
+			if (expression.Object != null) node.Add(Constants.EXPRESSION_ATTRIBUTE, AnyPacker.Pack(expression.Object));
+
+			return node;
 		}
 	}
 }

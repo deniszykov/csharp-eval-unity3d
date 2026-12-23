@@ -57,14 +57,23 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 		}
 		public bool TryResolveMember(object memberName, out MemberDescription member)
 		{
-			member = null;
+			member = this.TryResolveMembers(memberName, out var members) ? members[0] : null;
+			return member != null;
+		}
+		/// <summary>
+		///     Resolves all members matching the member reference. There could be a few of them because
+		///     reference to a method has names of its parameters, but not their types.
+		/// </summary>
+		public bool TryResolveMembers(object memberName, out List<MemberDescription> resolvedMembers)
+		{
+			resolvedMembers = new List<MemberDescription>();
 			if (!(memberName is SyntaxTreeNode memberNode)) return false;
 
 			var typeName = memberNode.GetTypeName(false);
 			if (typeName == null || !this.TryResolveType(typeName, out var type)) return false;
 
 			var name = memberNode.GetName(false);
-			if (name == null || !TryGetTypeReference(name, out var nameRef)) return false;
+			if (name == null || !TryGetMethodReference(name, out var nameRef)) return false;
 
 			var genericArguments = default(Type[]);
 			if (nameRef.IsGenericType)
@@ -82,6 +91,10 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			var members = nameRef.Name == ".ctor" ? typeDescription.Constructors : this.GetMembers(typeDescription, nameRef.Name);
 			foreach (var declaredMember in members)
 			{
+				if (declaredMember.IsMethod && nameRef.TypeArguments.Count != declaredMember.GenericArgumentsCount)
+					continue;
+
+				var member = declaredMember;
 				if ((declaredMember.IsMethod || declaredMember.IsConstructor) && argumentNames != null)
 				{
 					var paramsCount = declaredMember.GetParametersCount();
@@ -101,27 +114,21 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 								!string.Equals(argumentName, parameterIndex, StringComparison.OrdinalIgnoreCase))
 								break;
 
-							if (i == paramsCount - 1)
-							{
-								member = declaredMember;
-								return TryMakeGenericMethod(ref member, genericArguments);
-							}
+							if (i == paramsCount - 1 && TryMakeGenericMethod(ref member, genericArguments))
+								resolvedMembers.Add(member);
 						}
 					}
-					else
-					{
-						member = declaredMember;
-						return TryMakeGenericMethod(ref member, genericArguments);
-					}
+					else if (TryMakeGenericMethod(ref member, genericArguments))
+						resolvedMembers.Add(member);
 				}
 				else if (nameRef.TypeArguments.Count == declaredMember.GenericArgumentsCount)
 				{
-					member = declaredMember;
-					return TryMakeGenericMethod(ref member, genericArguments);
+					if (TryMakeGenericMethod(ref member, genericArguments))
+						resolvedMembers.Add(member);
 				}
 			}
 
-			return false;
+			return resolvedMembers.Count > 0;
 		}
 		/// <summary>
 		///     Returns members of the type which are accessible by expression.

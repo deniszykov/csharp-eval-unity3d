@@ -11,6 +11,8 @@ Custom `ITypeResolver` should implement `IMemberAccessResolver` and return `true
 feature: Added `TypeDiscoveryOptions.NonPublicMembers` option. It is not a part of `TypeDiscoveryOptions.All`.
 feature: Added `IMemberAccessResolver` interface for type resolvers which control access to non-public members.
 fix: Object initializers can assign properties with non-public setter when `TypeDiscoveryOptions.NonPublicMembers` is set. It was not possible in 3.2.1.
+fix: `ExpressionPacker` can pack and unpack calls of static methods, including extension methods. Previously packing of `Math.Max(1, 2)` failed with `ArgumentNullException`.
+fix: `ExpressionPacker` can unpack calls of generic methods, and selects an overload by argument types when parameter names are the same.
 
 # 3.2.1
 BREAKING CHANGE: Unsigned integers are no longer implicitly converted to a smaller or signed type (`uint` to `byte` or `int`, `ulong` to `long`), as in C#. Previously the value was silently truncated in method arguments, and since 3.2.0 in initializers. Use an explicit cast. Constants which fit the target type are still converted.

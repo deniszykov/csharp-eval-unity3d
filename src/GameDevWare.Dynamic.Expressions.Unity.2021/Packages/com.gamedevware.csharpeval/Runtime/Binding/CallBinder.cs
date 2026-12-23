@@ -38,8 +38,9 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			var methodName = node.GetMethodName(true);
 			var useNullPropagation = node.GetUseNullPropagation(false);
 
-			if (bindingContext.TryResolveMember(methodName, out var methodMember))
+			if (bindingContext.TryResolveMembers(methodName, out var methodMembers))
 			{
+				var methodMember = methodMembers[0];
 				if (!methodMember.IsMethod)
 				{
 					bindingError = new ExpressionParserException(
@@ -47,15 +48,32 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 					return false;
 				}
 
-				var targetNode = node.GetExpression(true);
-
-				if (!AnyBinder.TryBind(targetNode, bindingContext, TypeDescription.ObjectType, out target, out bindingError))
+				// static method has no target
+				var targetNode = node.GetExpression(!methodMembers.Exists(m => m.IsStatic));
+				if (targetNode != null && !AnyBinder.TryBind(targetNode, bindingContext, TypeDescription.ObjectType, out target, out bindingError))
 					return false;
 
-				if (!methodMember.TryMakeCall(target, arguments, bindingContext, out boundExpression, out _))
+				// overloads with same parameter names are distinguished by types of the arguments
+				var bestQuality = MemberDescription.QUALITY_INCOMPATIBLE;
+				foreach (var candidate in methodMembers)
+				{
+					if (!candidate.IsMethod || (target == null && !candidate.IsStatic))
+						continue;
+
+					if (!candidate.TryMakeCall(target, arguments, bindingContext, out var callExpression, out var quality))
+						continue;
+
+					if (boundExpression != null && !(quality > bestQuality))
+						continue;
+
+					boundExpression = callExpression;
+					bestQuality = quality;
+				}
+
+				if (boundExpression == null)
 				{
 					bindingError = new ExpressionParserException(
-						string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMETHOD, methodMember.Name, target.Type, arguments.Count), node);
+						string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMETHOD, methodMember.Name, methodMember.DeclaringType, arguments.Count), node);
 					return false;
 				}
 
