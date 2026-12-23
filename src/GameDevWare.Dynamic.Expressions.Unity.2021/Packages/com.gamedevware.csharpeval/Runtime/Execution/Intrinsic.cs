@@ -2287,7 +2287,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 				};
 			}
 
-			return (closure, operand) => method.Invoke(null, new[] { operand });
+			return (closure, operand) => method.InvokeUnwrapped(null, operand);
 		}
 		public static BinaryOperation WrapBinaryOperation(Type type, string methodName)
 		{
@@ -2320,7 +2320,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 				};
 			}
 
-			return (closure, left, right) => method.Invoke(null, new[] { left, right });
+			return (closure, left, right) => method.InvokeUnwrapped(null, left, right);
 		}
 	}
 }

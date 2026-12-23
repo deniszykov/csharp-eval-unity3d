@@ -39,7 +39,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 			for (var i = 0; i < invokeArguments.Length; i++)
 				invokeArguments[i] = closure.Unbox<object>(this.argumentNodes[i].Run(closure));
 
-			var result = targetDelegate.DynamicInvoke(invokeArguments);
+			var result = targetDelegate.InvokeUnwrapped(invokeArguments);
 
 			var invokeMethod = targetDelegate.GetType().GetTypeInfo().GetMethod(Constants.DELEGATE_INVOKE_NAME);
 			if (invokeMethod != null)

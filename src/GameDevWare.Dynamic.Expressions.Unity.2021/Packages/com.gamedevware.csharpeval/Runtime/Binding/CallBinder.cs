@@ -53,24 +53,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				if (targetNode != null && !AnyBinder.TryBind(targetNode, bindingContext, TypeDescription.ObjectType, out target, out bindingError))
 					return false;
 
-				// overloads with same parameter names are distinguished by types of the arguments
-				var bestQuality = MemberDescription.QUALITY_INCOMPATIBLE;
-				foreach (var candidate in methodMembers)
-				{
-					if (!candidate.IsMethod || (target == null && !candidate.IsStatic))
-						continue;
-
-					if (!candidate.TryMakeCall(target, arguments, bindingContext, out var callExpression, out var quality))
-						continue;
-
-					if (boundExpression != null && !(quality > bestQuality))
-						continue;
-
-					boundExpression = callExpression;
-					bestQuality = quality;
-				}
-
-				if (boundExpression == null)
+				if (!MemberDescription.TryMakeBestCall(methodMembers, target, arguments, bindingContext, out boundExpression))
 				{
 					bindingError = new ExpressionParserException(
 						string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMETHOD, methodMember.Name, methodMember.DeclaringType, arguments.Count), node);

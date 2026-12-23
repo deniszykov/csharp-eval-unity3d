@@ -96,7 +96,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 					if (!getMethod.IsStatic && target == null)
 						throw new NullReferenceException();
 
-					bindTarget = propertyInfo.GetValue(target, null);
+					bindTarget = propertyInfo.GetValueUnwrapped(target);
 				}
 				else
 					throw new InvalidOperationException(string.Format(Resources.EXCEPTION_EXECUTION_INVALIDMEMBERFOREXPRESSION, member));
@@ -132,7 +132,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 					if (fieldInfo != null)
 						fieldInfo.SetValue(target, bindTarget);
 					else if (propertyInfo != null && propertyInfo.CanWrite)
-						propertyInfo.SetValue(target, bindTarget, null);
+						propertyInfo.SetValueUnwrapped(target, bindTarget);
 				}
 			}
 

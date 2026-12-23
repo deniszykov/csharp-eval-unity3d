@@ -31,8 +31,17 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 		public ReadOnlyCollection<ParameterExpression> Parameters { get; }
 		public Type ResultType { get; }
 		public Expression Global { get; }
+		/// <summary>
+		///     True if overflow in constant expressions is allowed.
+		/// </summary>
+		public bool IsUncheckedScope { get; private set; }
+		/// <summary>
+		///     Values of already bound constant expressions. Used by <see cref="ConstantEvaluator" />.
+		/// </summary>
+		public Dictionary<Expression, object> ConstantValues { get; }
 
-		public BindingContext(ITypeResolver typeResolver, ReadOnlyCollection<ParameterExpression> parameters, Type resultType, Expression global)
+		public BindingContext(ITypeResolver typeResolver, ReadOnlyCollection<ParameterExpression> parameters, Type resultType, Expression global,
+			bool isUncheckedScope = false)
 		{
 			if (typeResolver == null) throw new ArgumentNullException(nameof(typeResolver));
 			if (parameters == null) throw new ArgumentNullException(nameof(parameters));
@@ -42,6 +51,18 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.Parameters = parameters;
 			this.ResultType = resultType;
 			this.Global = global;
+			this.IsUncheckedScope = isUncheckedScope;
+			this.ConstantValues = new Dictionary<Expression, object>();
+		}
+
+		private BindingContext(BindingContext parentContext, ReadOnlyCollection<ParameterExpression> parameters, Type resultType)
+		{
+			this.typeResolver = parentContext.typeResolver;
+			this.Parameters = parameters;
+			this.ResultType = resultType;
+			this.Global = parentContext.Global;
+			this.IsUncheckedScope = parentContext.IsUncheckedScope;
+			this.ConstantValues = parentContext.ConstantValues;
 		}
 
 		public bool TryResolveType(object typeName, out Type type)
@@ -356,14 +377,20 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 
 		public BindingContext CreateNestedContext()
 		{
-			return new BindingContext(this.typeResolver, this.Parameters, this.ResultType, this.Global);
+			return this.CreateNestedContext(this.Parameters, this.ResultType);
+		}
+		public BindingContext CreateNestedScope(bool isUncheckedScope)
+		{
+			var nestedContext = this.CreateNestedContext();
+			nestedContext.IsUncheckedScope = isUncheckedScope;
+			return nestedContext;
 		}
 		public BindingContext CreateNestedContext(ReadOnlyCollection<ParameterExpression> newParameters, Type resultType)
 		{
 			if (newParameters == null) throw new ArgumentNullException(nameof(newParameters));
 			if (resultType == null) throw new ArgumentNullException(nameof(resultType));
 
-			return new BindingContext(this.typeResolver, newParameters, resultType, this.Global);
+			return new BindingContext(this, newParameters, resultType);
 		}
 
 		public void RegisterNullPropagationTarget(Expression target)

@@ -46,7 +46,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 				arguments[i] = closure.Unbox<object>(this.argumentNodes[i].Run(closure));
 			}
 
-			var result = this.methodCallExpression.Method.Invoke(target, arguments);
+			var result = this.methodCallExpression.Method.InvokeUnwrapped(target, arguments);
 
 			var parameters = this.methodCallExpression.Method.GetParameters();
 			for (var i = 0; i < parameters.Length && i < arguments.Length; i++)

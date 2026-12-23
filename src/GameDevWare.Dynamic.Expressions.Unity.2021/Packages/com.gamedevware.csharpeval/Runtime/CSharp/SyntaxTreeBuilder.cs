@@ -145,6 +145,12 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 					case TokenType.Not:
 					case TokenType.Complement:
 						CheckNode(parseNode, 1);
+						if (parseNode.Type == TokenType.Minus && IsMinValueLiteral(parseNode[0]))
+						{
+							ToMinValueNode(parseNode[0], syntaxNode);
+							break;
+						}
+
 						syntaxNode[Constants.EXPRESSION_ATTRIBUTE] = parseNode[0].ToSyntaxTree(checkedScope);
 						if (checkedScope && parseNode.Type == TokenType.Minus)
 							syntaxNode[Constants.EXPRESSION_TYPE_ATTRIBUTE] += Constants.EXPRESSION_TYPE_CHECKED_SUFFIX;
@@ -402,6 +408,12 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				return;
 			}
 
+			if (parseNode.Value.StartsWith("0b", StringComparison.Ordinal))
+			{
+				ToBinaryNumberNode(parseNode, syntaxNode);
+				return;
+			}
+
 			var floatTrait = parseNode.Value.IndexOf('f') >= 0;
 			var doubleTrait = parseNode.Value.IndexOf('.') >= 0 || parseNode.Value.IndexOf('d') >= 0 || parseNode.Value.IndexOf('e') >= 0;
 			var longTrait = parseNode.Value.IndexOf('l') >= 0;
@@ -413,11 +425,12 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			if (decimalTrait)
 			{
 				syntaxNode[Constants.TYPE_ATTRIBUTE] = typeof(decimal).FullName;
+				if (!decimal.TryParse(value, NumberStyles.Float, Constants.DefaultFormatProvider, out var decimalValue))
+					throw new ExpressionParserException(string.Format(Resources.EXCEPTION_PARSER_DECIMALCONSTANTOUTOFRANGE, parseNode.Value), parseNode);
+
+				// decimal parsing doesn't accept exponent by default
 				if (value.IndexOf('e') >= 0)
-				{
-					// decimal parsing doesn't accept exponent by default
-					value = decimal.Parse(value, NumberStyles.Float, Constants.DefaultFormatProvider).ToString(Constants.DefaultFormatProvider);
-				}
+					value = decimalValue.ToString(Constants.DefaultFormatProvider);
 			}
 			else if (floatTrait)
 				syntaxNode[Constants.TYPE_ATTRIBUTE] = typeof(float).FullName;
@@ -444,6 +457,37 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 
 			syntaxNode[Constants.TYPE_ATTRIBUTE] = GetIntegralTypeName(integer, suffix.IndexOf('u') >= 0, suffix.IndexOf('l') >= 0);
 			syntaxNode[Constants.VALUE_ATTRIBUTE] = integer.ToString(Constants.DefaultFormatProvider);
+		}
+		private static void ToBinaryNumberNode(ParseTreeNode parseNode, Dictionary<string, object> syntaxNode)
+		{
+			var binaryDigits = parseNode.Value.Substring(2).TrimEnd('l', 'u');
+			var suffix = parseNode.Value.Substring(2 + binaryDigits.Length);
+
+			var integer = 0UL;
+			foreach (var digit in binaryDigits)
+			{
+				if (integer > ulong.MaxValue >> 1)
+					throw new ExpressionParserException(string.Format(Resources.EXCEPTION_PARSER_INTEGRALCONSTANTTOOLARGE, parseNode.Value), parseNode);
+
+				integer = (integer << 1) | (digit == '1' ? 1UL : 0UL);
+			}
+
+			syntaxNode[Constants.TYPE_ATTRIBUTE] = GetIntegralTypeName(integer, suffix.IndexOf('u') >= 0, suffix.IndexOf('l') >= 0);
+			syntaxNode[Constants.VALUE_ATTRIBUTE] = integer.ToString(Constants.DefaultFormatProvider);
+		}
+		/// <summary>
+		///     C# spec: literals '2147483648' and '9223372036854775808' right after unary minus are 'int' and 'long'.
+		/// </summary>
+		private static bool IsMinValueLiteral(ParseTreeNode parseNode)
+		{
+			return parseNode.Type == TokenType.Number &&
+				(parseNode.Value == "2147483648" || parseNode.Value == "9223372036854775808" || parseNode.Value == "9223372036854775808l");
+		}
+		private static void ToMinValueNode(ParseTreeNode parseNode, Dictionary<string, object> syntaxNode)
+		{
+			syntaxNode[Constants.EXPRESSION_TYPE_ATTRIBUTE] = Constants.EXPRESSION_TYPE_CONSTANT;
+			syntaxNode[Constants.TYPE_ATTRIBUTE] = (parseNode.Value == "2147483648" ? typeof(int) : typeof(long)).FullName;
+			syntaxNode[Constants.VALUE_ATTRIBUTE] = "-" + parseNode.Value.TrimEnd('l');
 		}
 		private static string GetIntegralTypeName(ulong value, bool unsignedTrait, bool longTrait)
 		{

@@ -32,6 +32,9 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			bindingError = null;
 
 			var expressionNode = node.GetExpression(true);
+			var expressionType = node.GetExpressionType(true);
+			if (expressionType == Constants.EXPRESSION_TYPE_CHECKED_SCOPE || expressionType == Constants.EXPRESSION_TYPE_UNCHECKED_SCOPE)
+				bindingContext = bindingContext.CreateNestedScope(expressionType == Constants.EXPRESSION_TYPE_UNCHECKED_SCOPE);
 
 			return AnyBinder.TryBindInNewScope(expressionNode, bindingContext, expectedType, out boundExpression, out bindingError);
 		}

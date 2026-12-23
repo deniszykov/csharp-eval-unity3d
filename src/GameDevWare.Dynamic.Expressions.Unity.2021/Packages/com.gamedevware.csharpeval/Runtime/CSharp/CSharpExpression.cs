@@ -49,9 +49,10 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 		public const string ARG4_DEFAULT_NAME = "arg4";
 		/// <summary>
 		///     Default value of "checked scope" parameter for <see cref="ParseFunc{ResultT}" /> and
-		///     <see cref="Evaluate{ResultT}" /> methods.
+		///     <see cref="Evaluate{ResultT}" /> methods. As in C#, arithmetic operations and conversions are not checked for overflow
+		///     outside of 'checked(...)', except constant expressions.
 		/// </summary>
-		public const bool DEFAULT_CHECKED_SCOPE = true;
+		public const bool DEFAULT_CHECKED_SCOPE = false;
 
 		/// <summary>
 		///     Evaluate specified C# expression and return result.

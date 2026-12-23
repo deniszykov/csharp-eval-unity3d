@@ -135,24 +135,39 @@ namespace GameDevWare.Dynamic.Expressions
 		{
 			if (node == null) throw new ArgumentNullException(nameof(node));
 
-			var bindingContext = default(BindingContext);
-
 			// lambda binding substitution feature
 			if (node.GetExpressionType(true) == Constants.EXPRESSION_TYPE_LAMBDA && !this.resultType.IsDelegate)
-			{
-				var newParameterNames = LambdaBinder.ExtractArgumentNames(node);
-				if (newParameterNames.Length != this.Parameters.Count)
-					throw new ExpressionParserException(Resources.EXCEPTION_BIND_UNABLEREMAPPARAMETERSCOUNTMISMATCH, node);
+				return this.BindLambda(node, global, false);
 
-				var newParameters = new ParameterExpression[newParameterNames.Length];
-				for (var i = 0; i < newParameters.Length; i++)
-					newParameters[i] = Expression.Parameter(this.Parameters[i].Type, newParameterNames[i]);
-				bindingContext = new BindingContext(this.typeResolver, new ReadOnlyCollection<ParameterExpression>(newParameters), this.resultType, global);
-				node = node.GetExpression(true);
-			}
-			else
-				bindingContext = new BindingContext(this.typeResolver, this.Parameters, this.resultType, global);
+			return this.BindBody(node, new BindingContext(this.typeResolver, this.Parameters, this.resultType, global));
+		}
+		/// <summary>
+		///     Binds body of the lambda. Its parameters take types from this binder and names from the lambda.
+		/// </summary>
+		internal LambdaExpression BindLambda(SyntaxTreeNode lambdaNode, Expression global, bool isUncheckedScope)
+		{
+			if (lambdaNode == null) throw new ArgumentNullException(nameof(lambdaNode));
 
+			var newParameterNames = LambdaBinder.ExtractArgumentNames(lambdaNode);
+			if (newParameterNames.Length != this.Parameters.Count)
+				throw new ExpressionParserException(Resources.EXCEPTION_BIND_UNABLEREMAPPARAMETERSCOUNTMISMATCH, lambdaNode);
+
+			var newParameters = new ParameterExpression[newParameterNames.Length];
+			for (var i = 0; i < newParameters.Length; i++)
+				newParameters[i] = Expression.Parameter(this.Parameters[i].Type, newParameterNames[i]);
+
+			return this.BindBody(lambdaNode.GetExpression(true),
+				new BindingContext(this.typeResolver, new ReadOnlyCollection<ParameterExpression>(newParameters), this.resultType, global, isUncheckedScope));
+		}
+		/// <summary>
+		///     Binds packed body of the lambda. Overflow in constants is allowed because packed expression has no 'checked' and 'unchecked' scopes.
+		/// </summary>
+		internal LambdaExpression BindPacked(SyntaxTreeNode bodyNode, Expression global)
+		{
+			return this.BindBody(bodyNode, new BindingContext(this.typeResolver, this.Parameters, this.resultType, global, true));
+		}
+		private LambdaExpression BindBody(SyntaxTreeNode node, BindingContext bindingContext)
+		{
 			if (!AnyBinder.TryBind(node, bindingContext, this.resultType, out var body, out var bindingError))
 				throw bindingError;
 

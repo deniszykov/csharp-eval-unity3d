@@ -136,6 +136,8 @@ namespace GameDevWare.Dynamic.Expressions.Properties
 					{ "EXCEPTION_EXECUTION_CANTDONULLVALUE", EXCEPTION_EXECUTION_CANTDONULLVALUE },
 					{ "EXCEPTION_PARSER_UNEXPECTEDLISTINITIALIZERINMEMBERINITIALIZERS", EXCEPTION_PARSER_UNEXPECTEDLISTINITIALIZERINMEMBERINITIALIZERS },
 					{ "EXCEPTION_BIND_RENDERFAILED", EXCEPTION_BIND_RENDERFAILED },
+					{ "EXCEPTION_BIND_CONSTANTOVERFLOW", EXCEPTION_BIND_CONSTANTOVERFLOW },
+					{ "EXCEPTION_PARSER_DECIMALCONSTANTOUTOFRANGE", EXCEPTION_PARSER_DECIMALCONSTANTOUTOFRANGE },
 					{ "EXCEPTION_PARSER_INTEGRALCONSTANTTOOLARGE", EXCEPTION_PARSER_INTEGRALCONSTANTTOOLARGE },
 					{ "EXCEPTION_PARSER_EXPRESSIONTOODEEP", EXCEPTION_PARSER_EXPRESSIONTOODEEP }
 				};
@@ -1220,6 +1222,36 @@ namespace GameDevWare.Dynamic.Expressions.Properties
 				}
 			}
 		}
+		/// <summary>
+		///     Localization string with key EXCEPTION_BIND_CONSTANTOVERFLOW
+		/// </summary>
+		public static string EXCEPTION_BIND_CONSTANTOVERFLOW
+		{
+			get
+			{
+				switch (currentLanguageIdx)
+				{
+					case 0: return "Constant expression '{0}' overflows type '{1}'. Use 'unchecked' scope to truncate the value.";
+					default: return "Constant expression '{0}' overflows type '{1}'. Use 'unchecked' scope to truncate the value.";
+				}
+			}
+		}
+
+		/// <summary>
+		///     Localization string with key EXCEPTION_PARSER_DECIMALCONSTANTOUTOFRANGE
+		/// </summary>
+		public static string EXCEPTION_PARSER_DECIMALCONSTANTOUTOFRANGE
+		{
+			get
+			{
+				switch (currentLanguageIdx)
+				{
+					case 0: return "Decimal constant '{0}' is outside the range of type 'decimal'.";
+					default: return "Decimal constant '{0}' is outside the range of type 'decimal'.";
+				}
+			}
+		}
+
 		/// <summary>
 		///     Localization string with key EXCEPTION_PARSER_INTEGRALCONSTANTTOOLARGE
 		/// </summary>

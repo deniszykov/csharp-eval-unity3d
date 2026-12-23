@@ -64,7 +64,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 			}
 
 			// prepare lambda
-			return this.prepareMethod.Invoke(null, new object[] { body, parameters });
+			return this.prepareMethod.InvokeUnwrapped(null, body, parameters);
 		}
 
 		/// <inheritdoc />

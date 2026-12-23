@@ -152,6 +152,10 @@ We are continuously improving the package. Planned features include:
 
 ### vNext
 - **Breaking:** Expressions can use only public members. Pass `TypeDiscoveryOptions.NonPublicMembers` to `KnownTypeResolver` to [get the old behaviour](#type-resolution--security).
+- **Breaking:** Overflow is not checked by default, as in C#. Use `checked(...)` to get the old behaviour. Overflow in constants is an error.
+- **Breaking:** `**` always returns `double`. Only `int` constants are implicitly narrowed.
+- **Feature:** Digit separators and binary literals (`1_000`, `0b1010`).
+- **Fix:** Packing of static calls, lambda parameters and overloads; `int.MinValue` literal; original exceptions in AOT mode.
 
 ### 3.2.1
 - **Breaking:** Unsigned integers are no longer silently truncated to smaller or signed types (`uint` to `byte`), use an explicit cast.

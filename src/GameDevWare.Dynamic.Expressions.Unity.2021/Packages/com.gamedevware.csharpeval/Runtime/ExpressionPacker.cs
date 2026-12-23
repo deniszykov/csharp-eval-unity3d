@@ -39,7 +39,7 @@ namespace GameDevWare.Dynamic.Expressions
 			if (expectedType == null) expectedType = typeof(object);
 
 			var syntaxTree = new SyntaxTreeNode(packedExpression);
-			var bindingContext = new BindingContext(typeResolver, Constants.EmptyReadonlyParameters, expectedType, global);
+			var bindingContext = new BindingContext(typeResolver, Constants.EmptyReadonlyParameters, expectedType, global, true);
 
 			if (!AnyBinder.TryBindInNewScope(syntaxTree, bindingContext, TypeDescription.GetTypeDescription(expectedType), out var boundExpression,
 					out var bindingError))
@@ -66,12 +66,9 @@ namespace GameDevWare.Dynamic.Expressions
 
 			if (syntaxTree.GetExpressionType(false) == Constants.EXPRESSION_TYPE_LAMBDA &&
 				LambdaBinder.ExtractArgumentNames(syntaxTree).Length == binder.Parameters.Count)
-			{
-				syntaxTree = syntaxTree.GetExpression(true);
-			}
+				return binder.BindLambda(syntaxTree, global, true);
 
-			var unpackedExpression = binder.Bind(syntaxTree, global);
-			return unpackedExpression;
+			return binder.BindPacked(syntaxTree, global);
 		}
 		/// <summary>
 		///     Unpacks a packed expression into an <see cref="Expression{TDelegate}" /> of the specified delegate type.

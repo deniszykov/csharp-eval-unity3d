@@ -66,7 +66,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 				if (fieldInfo != null)
 					fieldInfo.SetValue(instance, value);
 				else if (propertyInfo != null)
-					propertyInfo.SetValue(instance, value, null);
+					propertyInfo.SetValueUnwrapped(instance, value);
 				else
 					throw new InvalidOperationException(string.Format(Resources.EXCEPTION_EXECUTION_INVALIDMEMBERFOREXPRESSION, member));
 			}

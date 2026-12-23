@@ -81,7 +81,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 					if (!propertyInfo.IsStatic() && instance == null)
 						throw new NullReferenceException();
 
-					addTarget = propertyInfo.GetValue(instance, null);
+					addTarget = propertyInfo.GetValueUnwrapped(instance);
 				}
 				else
 					throw new InvalidOperationException(string.Format(Resources.EXCEPTION_EXECUTION_INVALIDMEMBERFOREXPRESSION, member));
@@ -94,7 +94,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 					for (var i = 0; i < addArgumentNodes.Length; i++)
 						addArguments[i] = closure.Unbox<object>(addArgumentNodes[i].Run(closure));
 
-					addMethod.Invoke(addTarget, addArguments);
+					addMethod.InvokeUnwrapped(addTarget, addArguments);
 				}
 			}
 

@@ -99,7 +99,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 					bindingError = new ExpressionParserException(string.Format(Resources.EXCEPTION_BIND_UNKNOWNEXPRTYPE, expressionType), node);
 					return false;
 			}
-			return true;
+			return ConstantEvaluator.TryCheckOverflow(node, bindingContext, ref boundExpression, ref bindingError);
 		}
 	}
 }

@@ -270,6 +270,35 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				Expression.Convert(valueExpression, resultType, method);
 			return true;
 		}
+		/// <summary>
+		///     Makes a call to the overload which fits types of the arguments best.
+		/// </summary>
+		public static bool TryMakeBestCall
+			(List<MemberDescription> overloads, Expression target, ArgumentsTree argumentsTree, BindingContext bindingContext, out Expression expression)
+		{
+			if (overloads == null) throw new ArgumentNullException(nameof(overloads));
+
+			expression = null;
+			var bestQuality = QUALITY_INCOMPATIBLE;
+			foreach (var overload in overloads)
+			{
+				if (!overload.IsMethod && !overload.IsConstructor)
+					continue;
+				if (target == null && !overload.IsStatic && !overload.IsConstructor)
+					continue;
+
+				if (!overload.TryMakeCall(target, argumentsTree, bindingContext, out var callExpression, out var quality))
+					continue;
+
+				if (expression != null && !(quality > bestQuality))
+					continue;
+
+				expression = callExpression;
+				bestQuality = quality;
+			}
+
+			return expression != null;
+		}
 		public bool TryMakeCall(Expression target, ArgumentsTree argumentsTree, BindingContext bindingContext, out Expression expression, out float expressionQuality)
 		{
 			return this.TryMakeCall(target, argumentsTree, bindingContext, false, out expression, out expressionQuality);

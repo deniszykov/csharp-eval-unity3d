@@ -299,7 +299,8 @@ namespace GameDevWare.Dynamic.Expressions
 				CoerceType(ref operand, promoteToNullable ? operandTypeUnwrap.UnderlyingType.GetNullableType() : operandTypeUnwrap.UnderlyingType);
 			else if (operandTypeUnwrap.TypeCode >= TypeCode.SByte && operandTypeUnwrap.TypeCode <= TypeCode.UInt16)
 				CoerceType(ref operand, promoteToNullable ? typeof(int?) : typeof(int));
-			else if (operandTypeUnwrap.TypeCode == TypeCode.UInt32 && type == ExpressionType.Not)
+			else if (operandTypeUnwrap.TypeCode == TypeCode.UInt32 &&
+					(type == ExpressionType.Not || type == ExpressionType.Negate || type == ExpressionType.NegateChecked))
 				CoerceType(ref operand, promoteToNullable ? typeof(long?) : typeof(long));
 
 			return false;
@@ -402,22 +403,27 @@ namespace GameDevWare.Dynamic.Expressions
 			var targetTypeUnwrap = targetType.IsNullable ? targetType.UnderlyingType : targetType;
 
 			// try to convert value of constant
-			if (!TryExposeConstant(expression, out var constantExpression))
-				return false;
-
-			var constantValue = constantExpression.Value;
-			var constantType = TypeDescription.GetTypeDescription(constantExpression.Type);
-			var constantTypeUnwrap = constantType.IsNullable ? constantType.UnderlyingType : constantType;
-			if (constantValue == null && constantType.DefaultExpression != constantExpression && targetType.CanBeNull)
+			if (TryExposeConstant(expression, out var constantExpression) && constantExpression.Value == null)
 			{
+				if (TypeDescription.GetTypeDescription(constantExpression.Type).DefaultExpression == constantExpression || !targetType.CanBeNull)
+					return false;
+
 				quality = TypeConversion.QUALITY_SAME_TYPE;
 				expression = Expression.Constant(null, targetType);
 				return true;
 			}
 
-			if (constantValue == null) return false;
+			if (!ConstantEvaluator.TryEvaluate(expression, null, out var constantValue, out _))
+				return false;
 
-			var constantTypeCode = constantTypeUnwrap.TypeCode;
+			var constantTypeCode = ReflectionUtils.GetTypeCode(expression.Type);
+
+			// only 'int' constants are narrowed implicitly, and non-negative 'long' constant is converted to 'ulong'
+			var isRealTarget = targetTypeUnwrap.TypeCode == TypeCode.Double || targetTypeUnwrap.TypeCode == TypeCode.Single ||
+				targetTypeUnwrap.TypeCode == TypeCode.Decimal;
+			if (constantTypeCode != TypeCode.Int32 && !isRealTarget && !(constantTypeCode == TypeCode.Int64 && targetTypeUnwrap.TypeCode == TypeCode.UInt64))
+				return false;
+
 			var convertibleToExpectedType = false;
 
 			// ReSharper disable RedundantCast
@@ -568,7 +574,7 @@ namespace GameDevWare.Dynamic.Expressions
 			if (NumberUtils.IsSignedInteger(valueTypeCode))
 			{
 				var signedValue = Convert.ToInt64(value, Constants.DefaultFormatProvider);
-				if (signedValue >= minValue && signedValue >= 0 && unchecked((ulong)signedValue) <= maxValue)
+				if (signedValue >= minValue && (signedValue < 0 || unchecked((ulong)signedValue) <= maxValue))
 					return true;
 			}
 			else if (NumberUtils.IsUnsignedInteger(valueTypeCode))

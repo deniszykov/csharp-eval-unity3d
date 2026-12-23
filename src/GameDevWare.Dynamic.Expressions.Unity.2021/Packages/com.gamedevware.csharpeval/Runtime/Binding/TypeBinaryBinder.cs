@@ -69,7 +69,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 					return false;
 			}
 
-			return true;
+			return ConstantEvaluator.TryCheckOverflow(node, bindingContext, ref boundExpression, ref bindingError);
 		}
 	}
 }

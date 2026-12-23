@@ -50,7 +50,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 
 			if (this.fieldInfo != null) return this.fieldInfo.GetValue(target);
 
-			if (this.propertyGetter != null) return this.propertyGetter.Invoke(target, null);
+			if (this.propertyGetter != null) return this.propertyGetter.InvokeUnwrapped(target);
 
 			throw new InvalidOperationException(string.Format(Resources.EXCEPTION_EXECUTION_INVALIDMEMBERFOREXPRESSION,
 				this.memberExpression.Member));
@@ -74,7 +74,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 
 			if (this.propertySetter != null)
 			{
-				this.propertySetter.Invoke(target, new[] { value });
+				this.propertySetter.InvokeUnwrapped(target, value);
 				return true;
 			}
 

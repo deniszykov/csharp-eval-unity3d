@@ -50,7 +50,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 				for (var i = 0; i < argumentNodes.Length; i++)
 					addArguments[i] = closure.Unbox<object>(argumentNodes[i].Run(closure));
 
-				addMethod.Invoke(list, addArguments);
+				addMethod.InvokeUnwrapped(list, addArguments);
 			}
 
 			return list;

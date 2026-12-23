@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.ExceptionServices;
 using GameDevWare.Dynamic.Expressions.Binding;
 
 namespace GameDevWare.Dynamic.Expressions
@@ -42,6 +43,91 @@ namespace GameDevWare.Dynamic.Expressions
 			if (methodInfo != null) return methodInfo.IsStatic;
 
 			return false;
+		}
+		/// <summary>
+		///     Invokes the method and throws its exception as is, without <see cref="TargetInvocationException" />.
+		/// </summary>
+		public static object InvokeUnwrapped(this MethodInfo method, object target, params object[] arguments)
+		{
+			if (method == null) throw new ArgumentNullException(nameof(method));
+
+			try
+			{
+				return method.Invoke(target, arguments);
+			}
+			catch (TargetInvocationException error) when (error.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+				throw;
+			}
+		}
+		/// <summary>
+		///     Invokes the delegate and throws its exception as is, without <see cref="TargetInvocationException" />.
+		/// </summary>
+		public static object InvokeUnwrapped(this Delegate function, params object[] arguments)
+		{
+			if (function == null) throw new ArgumentNullException(nameof(function));
+
+			try
+			{
+				return function.DynamicInvoke(arguments);
+			}
+			catch (TargetInvocationException error) when (error.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+				throw;
+			}
+		}
+		/// <summary>
+		///     Creates an instance and throws exception of the constructor as is, without <see cref="TargetInvocationException" />.
+		/// </summary>
+		public static object CreateInstanceUnwrapped(Type type, params object[] arguments)
+		{
+			if (type == null) throw new ArgumentNullException(nameof(type));
+
+			try
+			{
+				return Activator.CreateInstance(type, arguments);
+			}
+			catch (TargetInvocationException error) when (error.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+				throw;
+			}
+		}
+		/// <summary>
+		///     Reads the property and throws exception of the getter as is, without <see cref="TargetInvocationException" />.
+		/// </summary>
+		public static object GetValueUnwrapped(this PropertyInfo property, object target)
+		{
+			if (property == null) throw new ArgumentNullException(nameof(property));
+
+			try
+			{
+				return property.GetValue(target, null);
+			}
+			catch (TargetInvocationException error) when (error.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+				throw;
+			}
+		}
+		/// <summary>
+		///     Writes the property and throws exception of the setter as is, without <see cref="TargetInvocationException" />.
+		/// </summary>
+		public static void SetValueUnwrapped(this PropertyInfo property, object target, object value)
+		{
+			if (property == null) throw new ArgumentNullException(nameof(property));
+
+			try
+			{
+				property.SetValue(target, value, null);
+			}
+			catch (TargetInvocationException error) when (error.InnerException != null)
+			{
+				ExceptionDispatchInfo.Capture(error.InnerException).Throw();
+				throw;
+			}
 		}
 		public static bool IsStatic(this PropertyInfo propertyInfo)
 		{

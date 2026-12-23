@@ -58,7 +58,7 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 					case Constants.EXPRESSION_TYPE_UNCHECKED_SCOPE:
 					case Constants.EXPRESSION_TYPE_CHECKED_SCOPE:
 					case Constants.EXPRESSION_TYPE_GROUP: RenderGroup(syntaxTree, builder, wrapped, checkedScope); break;
-					case Constants.EXPRESSION_TYPE_CONSTANT: RenderConstant(syntaxTree, builder); break;
+					case Constants.EXPRESSION_TYPE_CONSTANT: RenderConstant(syntaxTree, builder, wrapped); break;
 					case Constants.EXPRESSION_TYPE_MEMBER_RESOLVE:
 					case Constants.EXPRESSION_TYPE_PROPERTY_OR_FIELD: RenderPropertyOrField(syntaxTree, builder, checkedScope); break;
 					case Constants.EXPRESSION_TYPE_TYPE_OF: RenderTypeOf(syntaxTree, builder); break;
@@ -608,6 +608,22 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				builder.Append('>');
 			}
 		}
+		/// <summary>
+		///     Puts negative number into parentheses because unary minus binds weaker than member access: (-1).ToString().
+		/// </summary>
+		internal static void WrapNegativeNumber(StringBuilder builder, int startAt, bool wrapped)
+		{
+			if (wrapped || builder.Length == startAt || builder[startAt] != '-')
+				return;
+
+			builder.Insert(startAt, '(').Append(')');
+		}
+		private static void RenderConstant(SyntaxTreeNode syntaxTree, StringBuilder builder, bool wrapped)
+		{
+			var startAt = builder.Length;
+			RenderConstant(syntaxTree, builder);
+			WrapNegativeNumber(builder, startAt, wrapped);
+		}
 		private static void RenderConstant(SyntaxTreeNode syntaxTree, StringBuilder builder)
 		{
 			if (syntaxTree == null) throw new ArgumentNullException(nameof(syntaxTree));
@@ -719,7 +735,8 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 					expressionType));
 			}
 
-			if (expressionType == Constants.EXPRESSION_TYPE_UNCHECKED_SCOPE && checkedScope)
+			// always rendered because overflow in constants is allowed only in explicit 'unchecked' scope
+			if (expressionType == Constants.EXPRESSION_TYPE_UNCHECKED_SCOPE)
 			{
 				builder.Append("unchecked");
 				wrapped = false;

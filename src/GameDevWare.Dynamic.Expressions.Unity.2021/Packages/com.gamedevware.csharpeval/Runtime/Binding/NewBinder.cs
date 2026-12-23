@@ -109,13 +109,13 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			boundExpression = null;
 			bindingError = null;
 
-			if (!bindingContext.TryResolveMember(methodName, out var constructorDescription) || !constructorDescription.IsConstructor)
+			if (!bindingContext.TryResolveMembers(methodName, out var constructors) || !constructors[0].IsConstructor)
 			{
 				bindingError = new ExpressionParserException(string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDCONSTRUCTOR, methodName), node);
 				return false;
 			}
 
-			var typeDescription = TypeDescription.GetTypeDescription(constructorDescription.DeclaringType);
+			var typeDescription = constructors[0].DeclaringType;
 
 			// feature: lambda building via new Func()
 			var lambdaArgument = default(SyntaxTreeNode);
@@ -124,10 +124,10 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				(lambdaArgument = arguments.Values.Single()).GetExpressionType(true) == Constants.EXPRESSION_TYPE_LAMBDA)
 				return LambdaBinder.TryBind(lambdaArgument, bindingContext, typeDescription, out boundExpression, out bindingError);
 
-			if (constructorDescription.TryMakeCall(null, arguments, bindingContext, out boundExpression, out _)) return true;
+			if (MemberDescription.TryMakeBestCall(constructors, null, arguments, bindingContext, out boundExpression)) return true;
 
 			bindingError = new ExpressionParserException(
-				string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDCONSTRUCTOR, constructorDescription.DeclaringType), node);
+				string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDCONSTRUCTOR, typeDescription), node);
 			return false;
 		}
 	}

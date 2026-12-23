@@ -37,7 +37,6 @@ public class ConversionAndDefaultsTests
 	}
 
 	[Theory]
-	[InlineData("DefaultsClass.TakeByte(200u)", (byte)200)]
 	[InlineData("DefaultsClass.TakeLong(DefaultsClass.UInt())", 300L)]
 	[InlineData("DefaultsClass.TakeInt(DefaultsClass.UShort())", 300)]
 	[InlineData("DefaultsClass.TakeByte(unchecked((byte)DefaultsClass.UInt()))", (byte)44)]

@@ -247,8 +247,9 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			const int STATE_EXPONENT = 2;
 			const int STATE_COMPLETE = 3;
 
-			if (expression[offset] == '0' && offset + 1 < expression.Length && (expression[offset + 1] == 'x' || expression[offset + 1] == 'X'))
-				return LookForHexNumber(expression, offset, line, col);
+			var prefix = expression[offset] == '0' && offset + 1 < expression.Length ? char.ToLowerInvariant(expression[offset + 1]) : '\0';
+			if (prefix == 'x' || prefix == 'b')
+				return LookForPrefixedNumber(expression, offset, prefix == 'x', line, col);
 
 			var state = STATE_INTEGER;
 			var startAt = offset;
@@ -264,6 +265,11 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 
 				switch (char.ToLowerInvariant(charValue))
 				{
+					case '_':
+						if (!IsDigitSeparator(expression, offset))
+							throw UnexpectedNumberSymbol(expression, startAt, offset, line, col);
+
+						break;
 					case '.':
 						// dot without digit after it is member access: '1.ToString()'
 						if (state == STATE_INTEGER && IsDigitAt(expression, offset + 1))
@@ -334,11 +340,24 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			}
 
 			var length = offset - startAt;
-			var result = expression.Substring(startAt, length).ToLowerInvariant();
+			var result = expression.Substring(startAt, length).Replace("_", string.Empty).ToLowerInvariant();
 			if (result[0] == '.')
 				result = "0" + result;
 
 			return new Token(TokenType.Number, result, line, col, length);
+		}
+		/// <summary>
+		///     Checks if underscore is between two digits: '1_000', '1__0', but not '1_' or '1_.5'.
+		/// </summary>
+		private static bool IsDigitSeparator(string expression, int offset)
+		{
+			if (!IsDigitAt(expression, offset - 1) && expression[offset - 1] != '_') // the first underscore is checked before the next ones
+				return false;
+
+			while (offset < expression.Length && expression[offset] == '_')
+				offset++;
+
+			return IsDigitAt(expression, offset);
 		}
 		private static bool IsDigitAt(string expression, int offset)
 		{
@@ -350,15 +369,17 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			return new ExpressionParserException(string.Format(Resources.EXCEPTION_TOKENIZER_UNEXPECTEDSYMBOL, expression[offset], line, errorCol),
 				new Token(TokenType.None, expression[offset].ToString(), line, errorCol, 1));
 		}
-		private static Token LookForHexNumber(string expression, int offset, int line, int col)
+		private static Token LookForPrefixedNumber(string expression, int offset, bool isHex, int line, int col)
 		{
 			var startAt = offset;
-			offset += 2; // skip '0x'
+			offset += 2; // skip '0x' or '0b'
 
 			var digitsStartAt = offset;
-			while (offset < expression.Length && IsHexDigit(expression[offset]))
+			while (offset < expression.Length && (expression[offset] == '_' || (isHex ? IsHexDigit(expression[offset]) : IsBinaryDigit(expression[offset]))))
 				offset++;
-			var hasDigits = offset > digitsStartAt;
+
+			// underscore can't be the last one
+			var hasDigits = offset > digitsStartAt && expression[offset - 1] != '_';
 
 			// suffix: 'u', 'l', 'ul' or 'lu'
 			if (offset < expression.Length && (char.ToLowerInvariant(expression[offset]) == 'u' || char.ToLowerInvariant(expression[offset]) == 'l'))
@@ -386,8 +407,12 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			}
 
 			var length = offset - startAt;
-			var result = expression.Substring(startAt, length).ToLowerInvariant();
+			var result = expression.Substring(startAt, length).Replace("_", string.Empty).ToLowerInvariant();
 			return new Token(TokenType.Number, result, line, col, length);
+		}
+		private static bool IsBinaryDigit(char value)
+		{
+			return value == '0' || value == '1';
 		}
 		private static bool IsHexDigit(char value)
 		{

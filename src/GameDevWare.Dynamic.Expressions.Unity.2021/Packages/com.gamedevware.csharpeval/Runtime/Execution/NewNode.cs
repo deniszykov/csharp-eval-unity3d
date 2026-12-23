@@ -44,7 +44,7 @@ namespace GameDevWare.Dynamic.Expressions.Execution
 				Array.Copy(initializationValues, constructorArguments, this.constructorParametersCount);
 			}
 
-			var newInstance = this.isNullableType ? null : Activator.CreateInstance(this.newExpression.Type, constructorArguments);
+			var newInstance = this.isNullableType ? null : ReflectionUtils.CreateInstanceUnwrapped(this.newExpression.Type, constructorArguments);
 			if (newInstance == null)
 				throw new NullReferenceException(string.Format(Resources.EXCEPTION_EXECUTION_EXPRESSIONGIVESNULLRESULT, this.newExpression));
 

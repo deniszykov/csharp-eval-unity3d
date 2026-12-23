@@ -8,11 +8,23 @@ CSharpExpression.Evaluate<int>("MyType.PrivateMethod()", typeResolver);
 To add it to an existing resolver, including `AssemblyTypeResolver`, wrap it: `new KnownTypeResolver(null, existingResolver, TypeDiscoveryOptions.All | TypeDiscoveryOptions.NonPublicMembers)`.
 To enable it for all calls without explicit type resolver, set such resolver to `Binder.DefaultTypeResolver` at startup.
 Custom `ITypeResolver` should implement `IMemberAccessResolver` and return `true` for non-public members it allows.
+BREAKING CHANGE: Arithmetic operations and conversions are not checked for overflow by default, as in C#: `(byte)x` with `x = 300` is `44`. Previously `OverflowException` was thrown. To get the old behaviour wrap the expression into `checked(...)`, or build the syntax tree with `ToSyntaxTree(checkedScope: true)` and bind it with `Binder`. `CSharpExpression.DEFAULT_CHECKED_SCOPE` is `false` now. Operations in already saved syntax trees and packed expressions stay checked.
+BREAKING CHANGE: Overflow in constant expressions (`int.MaxValue + 1`, `(byte)300`) is an error during binding. Use `unchecked(...)` to truncate the value.
+BREAKING CHANGE: Power operator `**` always returns `double`: `2 ** 0.5` is `1.414...`, `2 ** -1` is `0.5`. Previously result had the type of the left operand. To get the old result use a cast: `(int)(2 ** 3)`.
+BREAKING CHANGE: Only `int` constants are implicitly converted to smaller types, and non-negative `long` constants to `ulong`, as in C#. `new int[] { 1L }` and `200u` for a `byte` parameter are errors, use an explicit cast.
+feature: Added digit separators and binary literals: `1_000`, `0xFF_FF`, `0b1010`.
 feature: Added `TypeDiscoveryOptions.NonPublicMembers` option. It is not a part of `TypeDiscoveryOptions.All`.
 feature: Added `IMemberAccessResolver` interface for type resolvers which control access to non-public members.
 fix: Object initializers can assign properties with non-public setter when `TypeDiscoveryOptions.NonPublicMembers` is set. It was not possible in 3.2.1.
 fix: `ExpressionPacker` can pack and unpack calls of static methods, including extension methods. Previously packing of `Math.Max(1, 2)` failed with `ArgumentNullException`.
 fix: `ExpressionPacker` can unpack calls of generic methods, and selects an overload by argument types when parameter names are the same.
+fix: `ExpressionPacker` can unpack lambdas with parameters. Previously they failed to compile because names of the parameters were lost.
+fix: `ExpressionPacker` selects a constructor overload by argument types when parameter names are the same.
+fix: `-2147483648` is `int`, `-9223372036854775808` is `long`, and negated `uint` is `long`.
+fix: Negative constants and constant expressions are implicitly converted to smaller types: `new short[] { -1 }`.
+fix: Constant with explicit cast could lose the cast in method arguments: `unchecked((byte)300)` was passed as `300`.
+fix: Out of range `decimal` literal is reported by the parser.
+fix: Interpreted (AOT) expressions throw original exceptions of methods, constructors, properties and delegates instead of `TargetInvocationException`.
 
 # 3.2.1
 BREAKING CHANGE: Unsigned integers are no longer implicitly converted to a smaller or signed type (`uint` to `byte` or `int`, `ulong` to `long`), as in C#. Previously the value was silently truncated in method arguments, and since 3.2.0 in initializers. Use an explicit cast. Constants which fit the target type are still converted.

@@ -126,25 +126,13 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 						boundExpression = Expression.LessThanOrEqual(leftOperand, rightOperand);
 					break;
 				case Constants.EXPRESSION_TYPE_POWER:
-					var resultType = TypeDescription.GetTypeDescription(leftOperand.Type);
-					var resultTypeUnwrap = resultType.IsNullable ? resultType.UnderlyingType : resultType;
-					if (!ExpressionUtils.TryPromoteBinaryOperation(ref leftOperand, ref rightOperand, ExpressionType.Power, out boundExpression))
-					{
-						var operandsType = TypeDescription.GetTypeDescription(leftOperand.Type);
-						var operandTypeUnwrap = operandsType.IsNullable ? operandsType.UnderlyingType : operandsType;
-						var promoteToNullable = resultType.IsNullable || operandsType.IsNullable;
-						if (operandTypeUnwrap != typeof(double) && leftOperand.Type == rightOperand.Type)
-						{
-							leftOperand = Expression.ConvertChecked(leftOperand, promoteToNullable ? typeof(double?) : typeof(double));
-							rightOperand = Expression.ConvertChecked(rightOperand, promoteToNullable ? typeof(double?) : typeof(double));
-						}
+					// numbers are always raised to a power as double: 2 ** -1 = 0.5
+					if (!TryPromoteToDouble(ref leftOperand, ref rightOperand) &&
+						ExpressionUtils.TryPromoteBinaryOperation(ref leftOperand, ref rightOperand, ExpressionType.Power, out boundExpression))
+						break;
 
-						boundExpression = Expression.Power(leftOperand, rightOperand, methodMember);
-
-						if (resultType != typeof(double))
-							boundExpression = Expression.ConvertChecked(boundExpression, promoteToNullable ? resultTypeUnwrap.GetNullableType() : resultTypeUnwrap);
-					}
-
+					TryPromoteToDouble(ref leftOperand, ref rightOperand); // 'null' operand is replaced with typed one by promotion
+					boundExpression = Expression.Power(leftOperand, rightOperand, methodMember);
 					break;
 				case Constants.EXPRESSION_TYPE_DIVIDE:
 					if (!ExpressionUtils.TryPromoteBinaryOperation(ref leftOperand, ref rightOperand, ExpressionType.Divide, out boundExpression))
@@ -198,6 +186,19 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 					return false;
 			}
 
+			return ConstantEvaluator.TryCheckOverflow(node, bindingContext, ref boundExpression, ref bindingError);
+		}
+
+		private static bool TryPromoteToDouble(ref Expression leftOperand, ref Expression rightOperand)
+		{
+			var leftType = TypeDescription.GetTypeDescription(leftOperand.Type);
+			var rightType = TypeDescription.GetTypeDescription(rightOperand.Type);
+			if (!(leftType.IsNullable ? leftType.UnderlyingType : leftType).IsNumber || !(rightType.IsNullable ? rightType.UnderlyingType : rightType).IsNumber)
+				return false;
+
+			var operandType = leftType.IsNullable || rightType.IsNullable ? typeof(double?) : typeof(double);
+			if (leftOperand.Type != operandType) leftOperand = Expression.Convert(leftOperand, operandType);
+			if (rightOperand.Type != operandType) rightOperand = Expression.Convert(rightOperand, operandType);
 			return true;
 		}
 	}

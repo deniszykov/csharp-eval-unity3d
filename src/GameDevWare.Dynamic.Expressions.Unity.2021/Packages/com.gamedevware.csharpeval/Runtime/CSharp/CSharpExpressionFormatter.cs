@@ -21,6 +21,7 @@ using System.Linq;
 using System.Linq.Expressions;
 using System.Reflection;
 using System.Text;
+using GameDevWare.Dynamic.Expressions.Binding;
 using GameDevWare.Dynamic.Expressions.Properties;
 
 namespace GameDevWare.Dynamic.Expressions.CSharp
@@ -120,7 +121,7 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 					builder.Append(')');
 					break;
 				case ExpressionType.Constant:
-					RenderConstant((ConstantExpression)expression, builder);
+					RenderConstant((ConstantExpression)expression, builder, wrapped);
 					break;
 				case ExpressionType.Parameter:
 					var param = (ParameterExpression)expression;
@@ -269,7 +270,7 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				checkedScope = true;
 				closeParent = true;
 			}
-			else if (!checkedOperation && checkedScope)
+			else if (!checkedOperation && (checkedScope || ConstantEvaluator.IsOverflow(expression, null)))
 			{
 				builder.Append("unchecked(");
 				checkedScope = false;
@@ -543,6 +544,12 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 			else
 				throw new InvalidOperationException(string.Format(Resources.EXCEPTION_BIND_INVALIDCONSTANTEXPRESSION, expression.NodeType));
 		}
+		private static void RenderConstant(ConstantExpression expression, StringBuilder builder, bool wrapped)
+		{
+			var startAt = builder.Length;
+			RenderConstant(expression, builder);
+			CSharpSyntaxTreeFormatter.WrapNegativeNumber(builder, startAt, wrapped);
+		}
 		private static void RenderConstant(ConstantExpression expression, StringBuilder builder)
 		{
 			if (expression == null) throw new ArgumentException("expression");
@@ -616,7 +623,7 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				checkedScope = true;
 				closeParent = true;
 			}
-			else if (!checkedOperation && checkedScope)
+			else if (!checkedOperation && (checkedScope || ConstantEvaluator.IsOverflow(expression, null)))
 			{
 				builder.Append("unchecked(");
 				checkedScope = false;
@@ -689,7 +696,7 @@ namespace GameDevWare.Dynamic.Expressions.CSharp
 				checkedScope = true;
 				closeParent = true;
 			}
-			else if (!checkedOperation && checkedScope)
+			else if (!checkedOperation && (checkedScope || ConstantEvaluator.IsOverflow(expression, null)))
 			{
 				builder.Append("unchecked(");
 				checkedScope = false;
