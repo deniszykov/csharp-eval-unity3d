@@ -90,7 +90,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 
 			var targetTypeDescription = TypeDescription.GetTypeDescription(targetType);
 			var foundMethod = default(MethodInfo);
-			BindMethodGroup(targetTypeDescription.GetMembers(methodRef.Name), target, false, isStatic, genericArguments, hasGenericParameters, arguments,
+			BindMethodGroup(bindingContext.GetMembers(targetTypeDescription, methodRef.Name), target, false, isStatic, genericArguments, hasGenericParameters, arguments,
 				bindingContext, ref boundExpression, ref selectedMethodQuality, ref foundMethod, ref bindingError);
 
 			// extension methods are only looked up when no declared method of the target's type is applicable

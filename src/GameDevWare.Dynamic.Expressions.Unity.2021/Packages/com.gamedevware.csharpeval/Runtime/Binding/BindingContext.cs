@@ -79,7 +79,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 
 			var typeDescription = TypeDescription.GetTypeDescription(type);
 			var argumentNames = memberNode.GetArgumentNames(false);
-			var members = nameRef.Name == ".ctor" ? typeDescription.Constructors : typeDescription.GetMembers(nameRef.Name);
+			var members = nameRef.Name == ".ctor" ? typeDescription.Constructors : this.GetMembers(typeDescription, nameRef.Name);
 			foreach (var declaredMember in members)
 			{
 				if ((declaredMember.IsMethod || declaredMember.IsConstructor) && argumentNames != null)
@@ -122,6 +122,54 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			}
 
 			return false;
+		}
+		/// <summary>
+		///     Returns members of the type which are accessible by expression.
+		/// </summary>
+		public MemberDescription[] GetMembers(TypeDescription typeDescription, string memberName)
+		{
+			if (typeDescription == null) throw new ArgumentNullException(nameof(typeDescription));
+			if (memberName == null) throw new ArgumentNullException(nameof(memberName));
+
+			var members = typeDescription.GetMembers(memberName);
+			foreach (var member in members)
+			{
+				if (!this.IsAccessible(member))
+					return Array.FindAll(members, this.IsAccessible);
+			}
+
+			return members;
+		}
+		public bool IsReadable(MemberDescription member)
+		{
+			if (member == null) throw new ArgumentNullException(nameof(member));
+
+			if (!((MemberInfo)member is PropertyInfo property) || property.GetPublicGetter() != null)
+				return this.IsAccessible(member);
+
+			var getter = property.GetAnyGetter();
+			return getter != null && this.IsNonPublicMemberAccessible(getter);
+		}
+		public bool IsAssignable(MemberDescription member)
+		{
+			if (member == null) throw new ArgumentNullException(nameof(member));
+
+			var memberInfo = (MemberInfo)member;
+			if (memberInfo is FieldInfo field && (field.IsInitOnly || field.IsLiteral))
+				return false;
+			if (!(memberInfo is PropertyInfo property) || property.GetPublicSetter() != null)
+				return this.IsAccessible(member);
+
+			var setter = property.GetAnySetter();
+			return setter != null && this.IsNonPublicMemberAccessible(setter);
+		}
+		private bool IsAccessible(MemberDescription member)
+		{
+			return member.IsPublic || this.IsNonPublicMemberAccessible(member);
+		}
+		private bool IsNonPublicMemberAccessible(MemberInfo member)
+		{
+			return this.typeResolver is IMemberAccessResolver memberAccessResolver && memberAccessResolver.IsNonPublicMemberAccessible(member);
 		}
 		public bool TryGetParameter(string parameterName, out Expression parameter)
 		{

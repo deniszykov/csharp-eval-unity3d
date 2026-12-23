@@ -24,7 +24,7 @@ namespace GameDevWare.Dynamic.Expressions
 	/// <summary>
 	///     <see cref="ITypeResolver" /> which allows access to specified number of types.
 	/// </summary>
-	public class KnownTypeResolver : ITypeResolver, IExtensionMethodResolver
+	public class KnownTypeResolver : ITypeResolver, IExtensionMethodResolver, IMemberAccessResolver
 	{
 		private static readonly string ArrayFullName;
 
@@ -40,6 +40,7 @@ namespace GameDevWare.Dynamic.Expressions
 		private readonly Dictionary<string, List<Type>> knownTypesByFullName;
 		private readonly Dictionary<string, List<Type>> knownTypesByName;
 		private readonly ITypeResolver otherTypeResolver;
+		private readonly bool allowNonPublicMembers;
 
 		private readonly Dictionary<Type, Dictionary<string, MethodInfo[]>> extensionMethodsByTargetType;
 		private List<MethodInfo> declaredExtensionMethods;
@@ -150,6 +151,7 @@ namespace GameDevWare.Dynamic.Expressions
 			}
 
 			this.otherTypeResolver = otherTypeResolver;
+			this.allowNonPublicMembers = (options & TypeDiscoveryOptions.NonPublicMembers) != 0;
 		}
 
 		private static HashSet<Type> GetKnownTypes(IEnumerable<Type> types, HashSet<Type> collection, TypeDiscoveryOptions options)
@@ -349,6 +351,20 @@ namespace GameDevWare.Dynamic.Expressions
 			if (type == null) throw new ArgumentNullException(nameof(type));
 
 			return this.knownTypes.Contains(type) || (this.otherTypeResolver != null && this.otherTypeResolver.IsKnownType(type));
+		}
+
+		/// <summary>
+		///     Checks if expression can use specified non-public member. They are accessible if this resolver is created with
+		///     <see cref="TypeDiscoveryOptions.NonPublicMembers" /> or the backup type resolver allows it.
+		/// </summary>
+		/// <param name="member">Non-public member. Not null.</param>
+		/// <returns>True if member is accessible. Overwise false.</returns>
+		public bool IsNonPublicMemberAccessible(MemberInfo member)
+		{
+			if (member == null) throw new ArgumentNullException(nameof(member));
+
+			return this.allowNonPublicMembers ||
+				(this.otherTypeResolver is IMemberAccessResolver otherMemberAccessResolver && otherMemberAccessResolver.IsNonPublicMemberAccessible(member));
 		}
 
 		/// <summary>

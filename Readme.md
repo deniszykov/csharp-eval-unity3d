@@ -74,6 +74,12 @@ CSharpExpression.Evaluate<float>("Mathf.Clamp(Time.time, 0f, 1f)", typeResolver)
 var assemblyResolver = new AssemblyTypeResolver(typeof(UnityEngine.Vector3).Assembly);
 ```
 
+Only public members are available to expressions. To allow private, protected and internal members too, pass `TypeDiscoveryOptions.NonPublicMembers`. Don't use it for expressions from untrusted sources:
+
+```csharp
+var nonPublicResolver = new KnownTypeResolver(new[] { typeof(MyType) }, null, TypeDiscoveryOptions.All | TypeDiscoveryOptions.NonPublicMembers);
+```
+
 A registered static class also makes its extension methods available on the types they extend. `System.Linq.Enumerable` is registered by default, so LINQ queries work without any registration:
 
 ```csharp
@@ -143,6 +149,9 @@ We are continuously improving the package. Planned features include:
 ---
 
 ## Change Log (Highlights)
+
+### vNext
+- **Breaking:** Expressions can use only public members. Pass `TypeDiscoveryOptions.NonPublicMembers` to `KnownTypeResolver` to [get the old behaviour](#type-resolution--security).
 
 ### 3.2.1
 - **Breaking:** Unsigned integers are no longer silently truncated to smaller or signed types (`uint` to `byte`), use an explicit cast.

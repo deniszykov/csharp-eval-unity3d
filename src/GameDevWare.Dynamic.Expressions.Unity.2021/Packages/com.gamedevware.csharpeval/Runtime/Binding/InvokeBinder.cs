@@ -120,7 +120,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				return false;
 
 			var typeDescription = TypeDescription.GetTypeDescription(type);
-			if (!HasMethod(typeDescription, methodRef.Name, isStatic) && !HasExtensionMethod(typeDescription, methodRef.Name, methodTarget, bindingContext))
+			if (!HasMethod(typeDescription, methodRef.Name, isStatic, bindingContext) && !HasExtensionMethod(typeDescription, methodRef.Name, methodTarget, bindingContext))
 				return false;
 
 			var callNode = new SyntaxTreeNode(new Dictionary<string, object> {
@@ -134,9 +134,9 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			return CallBinder.TryBind(callNode, bindingContext, expectedType, out boundExpression, out bindingError);
 		}
 
-		private static bool HasMethod(TypeDescription typeDescription, string methodName, bool isStatic)
+		private static bool HasMethod(TypeDescription typeDescription, string methodName, bool isStatic, BindingContext bindingContext)
 		{
-			foreach (var member in typeDescription.GetMembers(methodName))
+			foreach (var member in bindingContext.GetMembers(typeDescription, methodName))
 			{
 				if (member.IsMethod && member.IsStatic == isStatic)
 					return true;
@@ -150,7 +150,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				return false;
 
 			// a member of a delegate type is invoked instead of an extension method of the same name
-			foreach (var member in typeDescription.GetMembers(methodName))
+			foreach (var member in bindingContext.GetMembers(typeDescription, methodName))
 			{
 				if (member.IsPropertyOrField && TypeDescription.GetTypeDescription(member.ResultType).IsDelegate)
 					return false;

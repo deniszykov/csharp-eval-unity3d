@@ -76,13 +76,13 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			if (addMethodNameObj != null)
 			{
 				bindingContext.TryResolveMember(addMethodNameObj, out addMethod);
-				if (!addMethod.IsMethod) addMethodNameObj = null;
+				if (addMethod != null && !addMethod.IsMethod) addMethodNameObj = null;
 			}
 			else
 			{
 				addMethodNameObj = "Add";
 				var typeDescription = TypeDescription.GetTypeDescription(newExpressionType);
-				addMethod = typeDescription.GetMembers("Add").FirstOrDefault(memberDesc =>
+				addMethod = bindingContext.GetMembers(typeDescription, "Add").FirstOrDefault(memberDesc =>
 					!memberDesc.IsStatic && memberDesc.IsMethod && memberDesc.GetParametersCount() == initializers.Count);
 			}
 

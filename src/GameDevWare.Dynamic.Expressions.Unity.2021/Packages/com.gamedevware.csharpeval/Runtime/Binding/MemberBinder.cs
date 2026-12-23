@@ -37,7 +37,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			var target = default(Expression);
 			var targetNode = node.GetExpression(false);
 			var memberNode = node.GetMember(false);
-			if (memberNode != null && bindingContext.TryResolveMember(memberNode, out var member))
+			if (memberNode != null && bindingContext.TryResolveMember(memberNode, out var member) && bindingContext.IsReadable(member))
 			{
 				if (targetNode != null && !AnyBinder.TryBind(targetNode, bindingContext, TypeDescription.ObjectType, out target, out bindingError)) return false;
 
@@ -103,7 +103,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			var foundMember = default(MemberDescription);
 			if (isStatic && targetTypeDescription.IsEnum)
 			{
-				var fieldMemberDescription = targetTypeDescription.GetMembers(propertyOrFieldName).FirstOrDefault(m => m.IsStatic);
+				var fieldMemberDescription = bindingContext.GetMembers(targetTypeDescription, propertyOrFieldName).FirstOrDefault(m => m.IsStatic);
 				if (fieldMemberDescription == null)
 				{
 					bindingError = new ExpressionParserException(
@@ -115,14 +115,14 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			}
 			else
 			{
-				foreach (var declaredMember in targetTypeDescription.GetMembers(propertyOrFieldName))
+				foreach (var declaredMember in bindingContext.GetMembers(targetTypeDescription, propertyOrFieldName))
 				{
 					if (declaredMember.IsStatic != isStatic)
 						continue;
 
 					foundMember = foundMember ?? declaredMember;
 
-					if (!declaredMember.IsPropertyOrField)
+					if (!declaredMember.IsPropertyOrField || !bindingContext.IsReadable(declaredMember))
 						continue;
 
 					if (declaredMember.TryMakeAccessor(target, out boundExpression))

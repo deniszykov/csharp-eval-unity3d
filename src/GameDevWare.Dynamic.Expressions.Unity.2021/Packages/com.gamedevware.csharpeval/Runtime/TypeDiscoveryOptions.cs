@@ -44,9 +44,14 @@ namespace GameDevWare.Dynamic.Expressions
 		///     All <see cref="Type.DeclaringType" />(recursively) on specified types are known.
 		/// </summary>
 		DeclaringTypes = 0x1 << 4,
+		/// <summary>
+		///     Expressions can use non-public (private, protected, internal) members of any type. Not a part of <see cref="All" />.
+		///     Don't use it for expressions from untrusted sources.
+		/// </summary>
+		NonPublicMembers = 0x1 << 5,
 
 		/// <summary>
-		///     All discovery options are active.
+		///     All discovery options are active, except <see cref="NonPublicMembers" />.
 		/// </summary>
 		All = Interfaces | GenericArguments | KnownTypes | DeclaringTypes
 	}

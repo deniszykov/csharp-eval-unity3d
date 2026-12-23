@@ -46,6 +46,10 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 		public readonly bool IsImplicitOperator;
 		public readonly bool IsMethod;
 		public readonly bool IsPropertyOrField;
+		/// <summary>
+		///     True for public member or property with at least one public accessor.
+		/// </summary>
+		public readonly bool IsPublic;
 		public readonly bool IsStatic;
 		private readonly MemberInfo member;
 		private readonly Dictionary<TypeTuple, MemberDescription> methodInstantiations;
@@ -67,6 +71,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.DeclaringType = declaringType;
 			this.ResultType = property.PropertyType;
 			this.IsStatic = property.IsStatic();
+			this.IsPublic = property.GetPublicGetter() != null || property.GetPublicSetter() != null;
 			this.IsPropertyOrField = true;
 			var constantValue = (property.Attributes & PropertyAttributes.HasDefault) != 0 ? property.GetConstantValue() : null;
 			this.ConstantValueExpression = constantValue != null ? Expression.Constant(constantValue) : null;
@@ -105,6 +110,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				this.ConstantValueExpression = constantValue != null ? Expression.Constant(constantValue) : null;
 
 			this.IsStatic = field.IsStatic;
+			this.IsPublic = field.IsPublic;
 			this.IsPropertyOrField = true;
 		}
 		public MemberDescription(TypeDescription declaringType, MethodInfo method, MemberDescription genericMethodDefinition = null)
@@ -144,6 +150,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.HasParamsArray = IsParamsArray(this.parameters);
 			this.IsMethod = true;
 			this.IsStatic = method.IsStatic;
+			this.IsPublic = method.IsPublic;
 			this.IsImplicitOperator = method.IsSpecialName && this.Name == "op_Implicit";
 		}
 		public MemberDescription(TypeDescription declaringType, ConstructorInfo constructor)
@@ -165,6 +172,7 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			this.HasParamsArray = IsParamsArray(this.parameters);
 			this.IsConstructor = true;
 			this.IsStatic = constructor.IsStatic;
+			this.IsPublic = constructor.IsPublic;
 		}
 
 		public ParameterInfo GetParameter(int parameterIndex)

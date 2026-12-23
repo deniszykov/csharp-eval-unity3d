@@ -1,3 +1,17 @@
+# vNext
+BREAKING CHANGE: Expressions can use only public members of types. Private, protected and internal methods, fields and properties, and non-public accessors of public properties, are not available by default. Previously any expression could call or change them on every type it had access to. It also applies to unpacking of packed expressions and to custom `ITypeResolver` implementations.
+To get the old behaviour create the type resolver with `TypeDiscoveryOptions.NonPublicMembers`, and don't use it for expressions from untrusted sources:
+```csharp
+var typeResolver = new KnownTypeResolver(new[] { typeof(MyType) }, null, TypeDiscoveryOptions.All | TypeDiscoveryOptions.NonPublicMembers);
+CSharpExpression.Evaluate<int>("MyType.PrivateMethod()", typeResolver);
+```
+To add it to an existing resolver, including `AssemblyTypeResolver`, wrap it: `new KnownTypeResolver(null, existingResolver, TypeDiscoveryOptions.All | TypeDiscoveryOptions.NonPublicMembers)`.
+To enable it for all calls without explicit type resolver, set such resolver to `Binder.DefaultTypeResolver` at startup.
+Custom `ITypeResolver` should implement `IMemberAccessResolver` and return `true` for non-public members it allows.
+feature: Added `TypeDiscoveryOptions.NonPublicMembers` option. It is not a part of `TypeDiscoveryOptions.All`.
+feature: Added `IMemberAccessResolver` interface for type resolvers which control access to non-public members.
+fix: Object initializers can assign properties with non-public setter when `TypeDiscoveryOptions.NonPublicMembers` is set. It was not possible in 3.2.1.
+
 # 3.2.1
 BREAKING CHANGE: Unsigned integers are no longer implicitly converted to a smaller or signed type (`uint` to `byte` or `int`, `ulong` to `long`), as in C#. Previously the value was silently truncated in method arguments, and since 3.2.0 in initializers. Use an explicit cast. Constants which fit the target type are still converted.
 BREAKING CHANGE: Dot after a number without a digit after it is member access as in C#: `1.Equals(1)` works, `1.e3`, `1.d` and `1. + 2` are errors.

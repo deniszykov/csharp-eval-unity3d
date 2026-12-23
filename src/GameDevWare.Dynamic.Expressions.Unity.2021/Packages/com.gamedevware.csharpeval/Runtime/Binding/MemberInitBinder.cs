@@ -75,10 +75,19 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 				memberOrNameObj = bindingNodeTree.GetName(true);
 				var memberName = memberOrNameObj.ToString();
 				var typeDescription = TypeDescription.GetTypeDescription(newExpressionType);
-				member = typeDescription.GetMembers(memberName).FirstOrDefault(memberDesc => !memberDesc.IsStatic);
+				member = bindingContext.GetMembers(typeDescription, memberName).FirstOrDefault(memberDesc => !memberDesc.IsStatic);
 			}
 
 			if (member == null)
+			{
+				bindingError = new ExpressionParserException(string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMEMBER, memberOrNameObj, newExpressionType),
+					bindingNodeTree);
+				return false;
+			}
+
+			// members of nested initializer are assigned on the value of the member
+			var isAssignment = bindingType == Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING || bindingType == Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING_ALT;
+			if (isAssignment ? !bindingContext.IsAssignable(member) : !bindingContext.IsReadable(member))
 			{
 				bindingError = new ExpressionParserException(string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMEMBER, memberOrNameObj, newExpressionType),
 					bindingNodeTree);
@@ -92,13 +101,6 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			{
 				case Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING:
 				case Constants.EXPRESSION_TYPE_ASSIGNMENT_BINDING_ALT:
-					if (!IsAssignable(member))
-					{
-						bindingError = new ExpressionParserException(
-							string.Format(Resources.EXCEPTION_BIND_UNABLETOBINDMEMBER, memberOrNameObj, newExpressionType), bindingNodeTree);
-						return false;
-					}
-
 					var expressionNode = bindingNodeTree.GetExpression(true);
 					if (!AnyBinder.TryBindInitializerValue(expressionNode, bindingContext, memberValueType, out var expression,
 							out bindingError))
@@ -137,15 +139,6 @@ namespace GameDevWare.Dynamic.Expressions.Binding
 			}
 
 			return false;
-		}
-		private static bool IsAssignable(MemberInfo member)
-		{
-			if (member is PropertyInfo property)
-				return property.GetPublicSetter() != null;
-			if (member is FieldInfo field)
-				return !field.IsInitOnly && !field.IsLiteral;
-
-			return true;
 		}
 	}
 }
